@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#142b25">
-  <meta name="description" content="گفت‌وگوی پژوهشی بر پایه یک فایل PDF آزمایشی">
+  <meta name="description" content="گفت‌وگوی پژوهشی بر پایه سند آزمایشی">
   <title>گفت‌وگوی پژوهشی | Rahbar AI</title>
   <link rel="stylesheet" href="./assets/css/style.css">
 </head>
@@ -16,27 +16,24 @@
     </a>
     <span class="version">نسخه آزمایشی</span>
   </header>
-
   <main class="main">
     <section class="intro" aria-labelledby="page-title">
       <p class="eyebrow">پاسخ‌گویی بر پایه منبع</p>
       <h1 id="page-title">چه چیزی می‌خواهید بدانید؟</h1>
-      <p class="subtitle">پرسش خود را بنویسید. پاسخ‌ها باید بر اساس فایل منبع آزمایشی تهیه شوند و در صورت وجود، شماره صفحه منبع نمایش داده شود.</p>
+      <p class="subtitle">پرسش خود را بنویسید. دستیار فقط از متن سند آزمایشی استفاده می‌کند و شماره صفحه را در پاسخ می‌آورد.</p>
     </section>
-
     <section class="notice" aria-live="polite">
       <span class="notice-dot" aria-hidden="true"></span>
       <div>
-        <strong id="source-title">منبع آزمایشی هنوز بارگذاری نشده است</strong>
-        <p id="source-description">پس از دریافت فایل PDF، آن را به پایگاه دانش متصل می‌کنیم.</p>
+        <strong id="source-title">منبع آزمایشی متصل است</strong>
+        <p id="source-description">پیام بازگشایی مدارس و دانشگاه‌ها · ۳۱ شهریور ۱۴۰۵ · صفحات ۲ تا ۴</p>
       </div>
     </section>
-
     <section class="chat-panel" aria-label="گفتگو">
       <div class="messages" id="messages" aria-live="polite">
         <article class="message assistant">
           <div class="message-label">دستیار پژوهشی</div>
-          <div class="message-body">سلام. این نسخه فقط برای گفت‌وگو طراحی شده است. پس از افزودن فایل PDF آزمایشی، می‌توانید درباره محتوای همان سند سؤال کنید.</div>
+          <div class="message-body">سلام. فایل آزمایشی متصل شده است. می‌توانید درباره محتوای سند سؤال کنید. پاسخ‌ها همراه با شماره صفحه ارائه می‌شوند.</div>
         </article>
       </div>
       <form class="composer" id="question-form">
@@ -44,9 +41,8 @@
         <textarea id="question" name="question" rows="1" placeholder="پرسش خود را درباره سند بنویسید…" required></textarea>
         <button id="send-button" type="submit" aria-label="ارسال پرسش">ارسال</button>
       </form>
-      <p class="chat-hint" id="chat-hint">در این نسخه، تاریخچه گفتگو و حساب کاربری وجود ندارد.</p>
+      <p class="chat-hint" id="chat-hint">بدون حساب کاربری و بدون ذخیره تاریخچه گفتگو</p>
     </section>
-
     <p class="disclaimer">این پروژه مستقل و آزمایشی است و وابستگی سازمانی یا نمایندگی از هیچ نهاد یا دفتری را ادعا نمی‌کند.</p>
   </main>
   <footer class="footer">Rahbar-AI · نسخه آزمایشی چت</footer>
