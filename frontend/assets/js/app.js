@@ -1,86 +1,87 @@
-// احراز هویت برنامک ایتا؛ اعتبارسنجی اصلی فقط در Cloudflare Worker انجام می‌شود.
+// نسخه چتِ بدون حساب کاربری و بدون ذخیره تاریخچه
 document.documentElement.lang = "fa";
 document.documentElement.dir = "rtl";
 
-const VERIFY_URL = "https://rahbar-ai-api.superjavad14.workers.dev/api/verify";
+// این مسیر پس از آماده‌شدن API پاسخ‌گویی در Worker فعال خواهد شد.
+const CHAT_API_URL = "https://rahbar-ai-api.superjavad14.workers.dev/api/chat";
 
-function updateStatus(title, description, state) {
-  const titleNode = document.getElementById("auth-title");
-  const descriptionNode = document.getElementById("auth-description");
-  const notice = document.querySelector(".notice");
-  if (titleNode) titleNode.textContent = title;
-  if (descriptionNode) descriptionNode.textContent = description;
-  if (notice) {
-    notice.dataset.state = state;
-    const dot = notice.querySelector(".notice-dot");
-    if (dot) {
-      dot.style.background = state === "success" ? "#27835b" : state === "error" ? "#b84c45" : "#c18b36";
-    }
+const form = document.getElementById("question-form");
+const input = document.getElementById("question");
+const sendButton = document.getElementById("send-button");
+const messages = document.getElementById("messages");
+
+function addMessage(role, text, source) {
+  const article = document.createElement("article");
+  article.className = "message " + role;
+  const label = document.createElement("div");
+  label.className = "message-label";
+  label.textContent = role === "user" ? "شما" : "دستیار پژوهشی";
+  const body = document.createElement("div");
+  body.className = "message-body";
+  body.textContent = text;
+  article.append(label, body);
+  if (source) {
+    const cite = document.createElement("div");
+    cite.className = "message-source";
+    cite.textContent = source;
+    article.append(cite);
   }
+  messages.appendChild(article);
+  article.scrollIntoView({ behavior: "smooth", block: "end" });
+  return article;
 }
 
-async function startEitaaAuthentication() {
-  const webApp = window.Eitaa?.WebApp;
+function setBusy(busy) {
+  sendButton.disabled = busy;
+  input.disabled = busy;
+  sendButton.textContent = busy ? "..." : "ارسال";
+}
 
-  if (!webApp) {
-    updateStatus(
-      "برای ورود، برنامک را از داخل ایتا باز کنید",
-      "نسخه وب به‌تنهایی اطلاعات معتبر ورود ایتا را دریافت نمی‌کند.",
-      "warning"
-    );
-    return;
-  }
+form.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const question = input.value.trim();
+  if (!question || sendButton.disabled) return;
+
+  addMessage("user", question);
+  input.value = "";
+  setBusy(true);
+  const pending = addMessage("assistant", "در حال بررسی منبع و آماده‌سازی پاسخ…");
 
   try {
-    webApp.ready();
-    if (typeof webApp.expand === "function") webApp.expand();
-
-    if (!webApp.initData) {
-      updateStatus(
-        "اطلاعات ورود دریافت نشد",
-        "برنامک را از داخل ایتا دوباره باز کنید و مجدداً تلاش کنید.",
-        "error"
-      );
-      return;
-    }
-
-    updateStatus("در حال بررسی هویت شما…", "در حال ارسال امن اطلاعات ورود به سرور.", "loading");
-
-    const response = await fetch(VERIFY_URL, {
+    const response = await fetch(CHAT_API_URL, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ initData: webApp.initData })
+      body: JSON.stringify({ message: question })
     });
-
-    const result = await response.json().catch(() => ({}));
-
-    if (!response.ok || !result.success) {
-      updateStatus(
-        "ورود تأیید نشد",
-        result.error || "اعتبارسنجی انجام نشد. برنامک را دوباره باز کنید.",
-        "error"
-      );
-      return;
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(data.error || "سرویس پاسخ‌گویی هنوز آماده نیست.");
     }
 
-    const user = result.user || {};
-    const displayName = [user.first_name, user.last_name].filter(Boolean).join(" ") || "کاربر ایتا";
-    updateStatus(
-      "ورود با موفقیت تأیید شد",
-      "خوش آمدید " + displayName + "؛ محیط گفتگو پس از آماده‌شدن پایگاه اسناد فعال می‌شود.",
-      "success"
-    );
-  } catch {
-    updateStatus(
-      "ارتباط با سرور برقرار نشد",
-      "اتصال اینترنت یا وضعیت سرویس را بررسی کنید و دوباره برنامک را باز کنید.",
-      "error"
-    );
-  }
-}
+    const answer = data.answer || data.response;
+    if (!answer) throw new Error("پاسخ معتبری از سرور دریافت نشد.");
+    pending.querySelector(".message-body").textContent = answer;
 
-if (document.readyState === "loading") {
-  document.addEventListener("DOMContentLoaded", startEitaaAuthentication, { once: true });
-} else {
-  startEitaaAuthentication();
-}
+    const source = data.source || data.citation ||
+      (data.page ? "منبع: فایل آزمایشی، صفحه " + data.page : "");
+    if (source) {
+      const cite = document.createElement("div");
+      cite.className = "message-source";
+      cite.textContent = source;
+      pending.appendChild(cite);
+    }
+  } catch (error) {
+    pending.querySelector(".message-body").textContent =
+      error.message || "ارتباط با سرویس برقرار نشد. پس از اتصال backend دوباره تلاش کنید.";
+  } finally {
+    setBusy(false);
+    input.focus();
+  }
+});
+
+input.addEventListener("keydown", (event) => {
+  if (event.key === "Enter" && !event.shiftKey) {
+    event.preventDefault();
+    form.requestSubmit();
+  }
+});
