@@ -4,44 +4,52 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#142b25">
-  <meta name="description" content="دستیار پژوهشی مبتنی بر اسناد و منابع قابل ارجاع">
-  <title>دستیار پژوهشی | Rahbar AI</title>
-  <script src="https://developer.eitaa.com/eitaa-web-app.js"></script>
+  <meta name="description" content="گفت‌وگوی پژوهشی بر پایه یک فایل PDF آزمایشی">
+  <title>گفت‌وگوی پژوهشی | Rahbar AI</title>
   <link rel="stylesheet" href="./assets/css/style.css">
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="./index.html" aria-label="صفحه اصلی">
+    <a class="brand" href="./index.html" aria-label="صفحه گفتگو">
       <span class="brand-mark" aria-hidden="true">ر</span>
       <span>دستیار پژوهشی</span>
     </a>
     <span class="version">نسخه آزمایشی</span>
   </header>
+
   <main class="main">
     <section class="intro" aria-labelledby="page-title">
-      <p class="eyebrow">پژوهش بر پایه اسناد</p>
-      <h1 id="page-title">پرسش خود را مطرح کنید</h1>
-      <p class="subtitle">هدف این سامانه، یافتن پاسخ‌های مستند در میان اسناد بررسی‌شده و نمایش منبع هر پاسخ است.</p>
+      <p class="eyebrow">پاسخ‌گویی بر پایه منبع</p>
+      <h1 id="page-title">چه چیزی می‌خواهید بدانید؟</h1>
+      <p class="subtitle">پرسش خود را بنویسید. پاسخ‌ها باید بر اساس فایل منبع آزمایشی تهیه شوند و در صورت وجود، شماره صفحه منبع نمایش داده شود.</p>
     </section>
-    <section class="notice" aria-label="وضعیت سامانه">
+
+    <section class="notice" aria-live="polite">
       <span class="notice-dot" aria-hidden="true"></span>
-      <div><strong id="auth-title">در حال آماده‌سازی ورود ایتا…</strong><p id="auth-description">در حال بررسی اتصال برنامک به سرویس احراز هویت.</p></div>
+      <div>
+        <strong id="source-title">منبع آزمایشی هنوز بارگذاری نشده است</strong>
+        <p id="source-description">پس از دریافت فایل PDF، آن را به پایگاه دانش متصل می‌کنیم.</p>
+      </div>
     </section>
-    <section class="chat-panel" aria-label="محیط گفتگو">
-      <div class="chat-empty">
-        <span class="chat-icon" aria-hidden="true">؟</span>
-        <h2>گفتگو به‌زودی فعال می‌شود</h2>
-        <p>پس از تکمیل پایگاه اسناد و اتصال امن سرویس پاسخ‌گویی، می‌توانید پرسش‌های خود را اینجا مطرح کنید.</p>
+
+    <section class="chat-panel" aria-label="گفتگو">
+      <div class="messages" id="messages" aria-live="polite">
+        <article class="message assistant">
+          <div class="message-label">دستیار پژوهشی</div>
+          <div class="message-body">سلام. این نسخه فقط برای گفت‌وگو طراحی شده است. پس از افزودن فایل PDF آزمایشی، می‌توانید درباره محتوای همان سند سؤال کنید.</div>
+        </article>
       </div>
       <form class="composer" id="question-form">
         <label class="sr-only" for="question">متن پرسش</label>
-        <input id="question" name="question" type="text" placeholder="محیط گفتگو هنوز فعال نیست" disabled>
-        <button type="submit" disabled>ارسال</button>
+        <textarea id="question" name="question" rows="1" placeholder="پرسش خود را درباره سند بنویسید…" required></textarea>
+        <button id="send-button" type="submit" aria-label="ارسال پرسش">ارسال</button>
       </form>
+      <p class="chat-hint" id="chat-hint">در این نسخه، تاریخچه گفتگو و حساب کاربری وجود ندارد.</p>
     </section>
-    <p class="disclaimer">این یک پروژه مستقل پژوهشی است و وب‌سایت یا خدمت رسمی هیچ نهاد یا دفتری نیست.</p>
+
+    <p class="disclaimer">این پروژه مستقل و آزمایشی است و وابستگی سازمانی یا نمایندگی از هیچ نهاد یا دفتری را ادعا نمی‌کند.</p>
   </main>
-  <footer class="footer">Rahbar-AI · در حال توسعه</footer>
+  <footer class="footer">Rahbar-AI · نسخه آزمایشی چت</footer>
   <script src="./assets/js/app.js" defer></script>
 </body>
 </html>
