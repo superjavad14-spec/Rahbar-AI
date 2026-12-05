@@ -55,7 +55,9 @@ form.addEventListener("submit", async (event) => {
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
-      throw new Error(data.error || "سرویس پاسخ‌گویی هنوز آماده نیست.");
+      const detail = data.provider_detail ? "\nجزئیات سرویس: " + data.provider_detail : "";
+      const status = data.provider_status ? " (کد " + data.provider_status + ")" : " (HTTP " + response.status + ")";
+      throw new Error((data.error || "سرویس پاسخ‌گویی هنوز آماده نیست.") + status + detail);
     }
 
     const answer = data.answer || data.response;
