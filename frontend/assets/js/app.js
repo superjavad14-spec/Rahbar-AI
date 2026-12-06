@@ -8,8 +8,7 @@
 
 /* ── پیکربندی ─────────────────────────────────────────────────── */
 const CONFIG = {
-  /* آدرس پیش‌فرض API تولید. برای آزمون‌های محلی می‌توان کلید
-     rahbar-api-base-override را در localStorage تنظیم کرد. */
+  /* آدرس API تولید؛ برای آزمون محلی فقط window.RAHBAR_API قابل تنظیم است. */
   API_BASE: (function () {
     const pageOverride = window.RAHBAR_API;
     if (typeof pageOverride === 'string' && pageOverride.trim()) return pageOverride.trim().replace(/\/+$/, '');
