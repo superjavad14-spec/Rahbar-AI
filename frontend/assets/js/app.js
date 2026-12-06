@@ -1,89 +1,999 @@
-// نسخه چتِ بدون حساب کاربری و بدون ذخیره تاریخچه
-document.documentElement.lang = "fa";
-document.documentElement.dir = "rtl";
+/* ════════════════════════════════════════════════════════════════
+   راهبر-AI · دستیار پژوهشی فارسی — منطق رابط کاربری
+   معماری به‌گونه‌ای طراحی شده که در آینده برای پشتیبانی از
+   پاسخ‌گویی جریانی (Streaming) آماده باشد؛ کافی است تابع
+   renderAnswerInto برای به‌روزرسانی تدریجی متن فراخوانی شود.
+   ════════════════════════════════════════════════════════════════ */
+'use strict';
 
-// این مسیر پس از آماده‌شدن API پاسخ‌گویی در Worker فعال خواهد شد.
-const CHAT_API_URL = "https://rahbar-ai-api.superjavad14.workers.dev/api/chat";
+/* ── پیکربندی ─────────────────────────────────────────────────── */
+const CONFIG = {
+  /* آدرس پیش‌فرض API تولید. برای آزمون‌های محلی می‌توان کلید
+     rahbar-api-base-override را در localStorage تنظیم کرد. */
+  API_BASE: (function () {
+    try {
+      const pageOverride = window.RAHBAR_API;
+      if (typeof pageOverride === 'string' && pageOverride.trim()) return pageOverride.trim().replace(/\/+$/, '');
+      const override = localStorage.getItem('rahbar-api-base-override');
+      if (override) return String(override).trim().replace(/\/+$/, '');
+    } catch (e) { /* مرورگر بدون localStorage */ }
+    return 'https://rahbar-ai-api.superjavad14.workers.dev';
+  })(),
+  ENDPOINT_CHAT: '/api/chat',
+  ENDPOINT_HEALTH: '/health',
+  HISTORY_LIMIT: 12,          // حداکثر پیام‌های پیشین ارسالی برای زمینه
+  REQUEST_TIMEOUT_MS: 120000, // مهلت درخواست؛ قابل تنظیم بر اساس محدودیت Worker
+  HEALTH_TIMEOUT_MS: 9000,
+  WAITING_INTERVAL_MS: 3000,  // چرخش جمله‌های انتظار
+  MAX_INPUT_HEIGHT: 168,
+  THEME_KEY: 'rahbar-theme',
+};
 
-const form = document.getElementById("question-form");
-const input = document.getElementById("question");
-const sendButton = document.getElementById("send-button");
-const messages = document.getElementById("messages");
+const MSG = {
+  network: 'ارتباط با سرور برقرار نشد. اتصال اینترنت خود را بررسی و دوباره تلاش کنید.',
+  server: 'سرویس پاسخ‌گویی موقتاً در دسترس نیست. لطفاً کمی بعد دوباره تلاش کنید.',
+  badRequest: 'پرسش به‌درستی به سرور نرسید. لطفاً دوباره تلاش کنید.',
+  tooMany: 'شمار درخواست‌ها زیاد است. کمی صبر کنید و دوباره تلاش کنید.',
+  emptyAnswer: 'پاسخ معتبری از سرور دریافت نشد.',
+  timeout: 'زمان انتظار برای پاسخ به پایان رسید. سرویس ممکن است شلوغ باشد؛ دوباره تلاش کنید.',
+};
 
-function addMessage(role, text, source) {
-  const article = document.createElement("article");
-  article.className = "message " + role;
-  const label = document.createElement("div");
-  label.className = "message-label";
-  label.textContent = role === "user" ? "شما" : "دستیار پژوهشی";
-  const body = document.createElement("div");
-  body.className = "message-body";
-  body.textContent = text;
-  article.append(label, body);
-  if (source) {
-    const cite = document.createElement("div");
-    cite.className = "message-source";
-    cite.textContent = source;
-    article.append(cite);
+/* جمله‌های تفننی وضعیت انتظار (صرفاً برای سرگرمی؛ گزارش واقعی مراحل مدل نیست) */
+const WAITING_LINES = [
+  'دارم سرنخ‌ها رو کنار هم می‌چینم...',
+  'ببینیم اسناد چه می‌گویند!',
+  'کمی فرصت بده، دارم فکر می‌کنم...',
+  'دارم بین نوشته‌ها دنبال جواب می‌گردم...',
+  'یک لحظه، هنوز به نتیجه نرسیدم!',
+  'دارم موضوع رو از چند زاویه بررسی می‌کنم...',
+  'پاسخ خوب عجله‌بردار نیست!',
+  'انگار این سؤال ارزش کمی جست‌وجو داره!',
+];
+
+/* ── ابزارهای عمومی ───────────────────────────────────────────── */
+const $ = (id) => document.getElementById(id);
+
+function toPersianDigits(value) {
+  return String(value).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]);
+}
+
+function escapeHtml(text) {
+  return String(text)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+/* ── آیکون‌ها (SVG درون‌خطی یکپارچه) ───────────────────────────── */
+const ICONS = {
+  star: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.6l1.7 6.4 6.4 1.7-6.4 1.7L12 21.4l-1.7-6.4-6.4-1.7 6.4-1.7z" fill="currentColor" stroke="none"/><path d="M7.2 16.6h9.6"/></svg>',
+  copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2.5"/><path d="M5 15H4.5A2.5 2.5 0 0 1 2 12.5v-8A2.5 2.5 0 0 1 4.5 2h8A2.5 2.5 0 0 1 15 4.5V5"/></svg>',
+  check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5l5 5 10-10.5"/></svg>',
+  edit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>',
+  refresh: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>',
+  thumbUp: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 10v10"/><path d="M7 10l4.5-7c1.6 0 2.6 1.2 2.4 2.7L13 10h5.6c1.3 0 2.2 1.2 1.9 2.4l-1.6 6.5c-.2 1-1.1 1.6-2.1 1.6H7"/><rect x="3" y="10" width="4" height="10" rx="1"/></svg>',
+  thumbDown: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 14V4"/><path d="M17 14l-4.5 7c-1.6 0-2.6-1.2-2.4-2.7L11 14H5.4c-1.3 0-2.2-1.2-1.9-2.4l1.6-6.5C5.3 4.1 6.2 3.5 7.2 3.5H17"/><rect x="17" y="14" width="4" height="10" rx="1" transform="rotate(180 19 19)"/></svg>',
+  stopSquare: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6.5" y="6.5" width="11" height="11" rx="2.5"/></svg>',
+  alert: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2.5 20h19z"/><path d="M12 9.5v5"/><circle cx="12" cy="17.5" r=".4" fill="currentColor"/></svg>',
+  doc: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2.5H7a2 2 0 0 0-2 2v15a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7.5z"/><path d="M14 2.5V7.5h5"/></svg>',
+  chevron: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>',
+  arrowNext: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5l-7 7 7 7"/><path d="M4 12h16"/></svg>',
+  spark: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.6l1.7 6.4 6.4 1.7-6.4 1.7L12 21.4l-1.7-6.4-6.4-1.7 6.4-1.7z"/></svg>',
+};
+
+/* ════════════════════════════════════════════════════════════════
+   وضعیت برنامه (فقط در حافظه؛ ذخیره گفتگو در مرورگر ممنوع است)
+   ════════════════════════════════════════════════════════════════ */
+const state = {
+  messages: [],        // {role, content, status, refs, qtype, followups, feedback, error}
+  busy: false,
+  editingIndex: null,  // اندیس پیام کاربری که در حال ویرایش است
+  abortCtrl: null,
+  abortReason: null,
+  healthCheckSeq: 0,
+  waitTimer: null,
+  lastWaitLine: -1,
+  autoStick: true,     // چسبیدن به پایین هنگام پیمایش خودکار
+};
+
+/* ── ارجاع‌های DOM ─────────────────────────────────────────────── */
+const dom = {
+  shell: $('app-shell'),
+  body: document.body,
+  appBody: $('app-body'),
+  startView: $('start-view'),
+  chatView: $('chat-view'),
+  messages: $('messages'),
+  composer: $('composer'),
+  input: $('question-input'),
+  sendBtn: $('send-btn'),
+  dock: $('composer-dock'),
+  dockInner: document.querySelector('.composer-dock-inner'),
+  startSlot: $('composer-slot-start'),
+  editBanner: $('edit-banner'),
+  editCancel: $('edit-cancel'),
+  readyGrid: $('ready-grid'),
+  themeToggle: $('theme-toggle'),
+  metaThemeColor: $('meta-theme-color'),
+  heroStats: $('hero-stats'),
+  healthBtn: $('health-status'),
+  healthLabel: $('health-label'),
+  newChatBtn: $('new-chat-btn'),
+};
+
+/* ════════════════════════════════════════════════════════════════
+   مدیریت تم (روشن / تاریک)
+   ════════════════════════════════════════════════════════════════ */
+function currentTheme() {
+  return document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+}
+
+function applyTheme(theme) {
+  document.documentElement.setAttribute('data-theme', theme);
+  try { localStorage.setItem(CONFIG.THEME_KEY, theme); } catch (e) { /* بی‌ضرر */ }
+  if (dom.metaThemeColor) {
+    dom.metaThemeColor.setAttribute('content', theme === 'dark' ? '#0f1513' : '#f6f7f5');
   }
-  messages.appendChild(article);
-  article.scrollIntoView({ behavior: "smooth", block: "end" });
+  dom.themeToggle.setAttribute('aria-label', theme === 'dark' ? 'تغییر به حالت روشن' : 'تغییر به حالت تاریک');
+}
+
+dom.themeToggle.addEventListener('click', () => {
+  applyTheme(currentTheme() === 'dark' ? 'light' : 'dark');
+});
+
+applyTheme(currentTheme());
+
+/* ════════════════════════════════════════════════════════════════
+   رندر Markdown (با پالایش امنیتی)
+   ════════════════════════════════════════════════════════════════ */
+function renderAnswerInto(container, rawMarkdown) {
+  if (!rawMarkdown) { container.innerHTML = ''; return; }
+  let html;
+  try {
+    html = window.marked.parse(rawMarkdown, { gfm: true, breaks: true });
+  } catch (e) {
+    html = '<p>' + escapeHtml(rawMarkdown).replace(/\n/g, '<br>') + '</p>';
+  }
+  const clean = window.DOMPurify.sanitize(html, {
+    ADD_ATTR: ['target', 'rel', 'aria-hidden', 'dir', 'role', 'tabindex'],
+    FORBID_TAGS: ['style', 'form', 'input', 'button', 'iframe'],
+    FORBID_ATTR: ['onerror', 'onload', 'onclick', 'onmouseover'],
+  });
+  container.innerHTML = clean;
+  postProcessMarkdown(container);
+}
+
+/* پس‌پردازش رندر: جدول، لینک، کد — برای RTL و موبایل */
+function postProcessMarkdown(container) {
+  /* جدول‌ها: در غلاف اسکرول‌شونده افقی مستقل قرار می‌گیرند */
+  container.querySelectorAll('table').forEach((table) => {
+    if (table.parentElement && table.parentElement.classList.contains('table-wrap')) return;
+    const wrap = document.createElement('div');
+    wrap.className = 'table-wrap';
+    table.parentNode.insertBefore(wrap, table);
+    wrap.appendChild(table);
+  });
+
+  /* لینک‌ها: باز شدن در برگه جدید، ایمن */
+  container.querySelectorAll('a[href]').forEach((a) => {
+    a.setAttribute('target', '_blank');
+    a.setAttribute('rel', 'noopener noreferrer nofollow');
+  });
+
+  /* بلوک‌های کد: دکمه کپی */
+  container.querySelectorAll('pre').forEach((pre) => {
+    if (pre.querySelector('.code-copy')) return;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'code-copy';
+    btn.setAttribute('aria-label', 'کپی کد');
+    btn.innerHTML = ICONS.copy;
+    btn.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      const code = pre.querySelector('code');
+      copyText(code ? code.innerText : pre.innerText, btn);
+    });
+    pre.appendChild(btn);
+  });
+}
+
+/* ════════════════════════════════════════════════════════════════
+   کپی در کلیپ‌بورد (با بازخورد بصری)
+   ════════════════════════════════════════════════════════════════ */
+async function copyText(text, button) {
+  let ok = false;
+  try {
+    await navigator.clipboard.writeText(text);
+    ok = true;
+  } catch (e) {
+    /* جایگزین برای مرورگرهای بدون Clipboard API */
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.cssText = 'position:fixed;left:-9999px;direction:ltr';
+      document.body.appendChild(ta);
+      ta.select();
+      ok = document.execCommand('copy');
+      ta.remove();
+    } catch (e2) { ok = false; }
+  }
+  if (button) {
+    const orig = button.innerHTML;
+    button.innerHTML = ok ? ICONS.check + '<span>کپی شد</span>' : '<span>کپی نشد</span>';
+    button.classList.add(ok ? 'is-done' : 'is-active');
+    setTimeout(() => {
+      button.innerHTML = orig;
+      button.classList.remove('is-done', 'is-active');
+    }, 1800);
+  }
+  return ok;
+}
+
+/* ════════════════════════════════════════════════════════════════
+   ساخت پیام‌ها (DOM)
+   ════════════════════════════════════════════════════════════════ */
+
+function el(tag, cls, html) {
+  const node = document.createElement(tag);
+  if (cls) node.className = cls;
+  if (html !== undefined) node.innerHTML = html;
+  return node;
+}
+
+/* ── پیام کاربر ── */
+function buildUserMessage(msg) {
+  const article = el('article', 'msg msg-user');
+  const bubble = el('div', 'msg-bubble');
+  bubble.dir = 'auto'; // تشخیص خودکار جهت متن فارسی/انگلیسی
+  bubble.textContent = msg.content;
+  article.appendChild(bubble);
+
+  const actions = el('div', 'msg-actions');
+  const copyBtn = el('button', 'act act-copy', ICONS.copy + '<span>کپی</span>');
+  copyBtn.type = 'button';
+  copyBtn.setAttribute('aria-label', 'کپی این پیام');
+  copyBtn.addEventListener('click', () => copyText(msg.content, copyBtn));
+
+  const editBtn = el('button', 'act act-edit', ICONS.edit + '<span>ویرایش</span>');
+  editBtn.type = 'button';
+  editBtn.setAttribute('aria-label', 'ویرایش این پیام');
+  editBtn.addEventListener('click', () => startEdit(msg));
+
+  actions.append(copyBtn, editBtn);
+  article.appendChild(actions);
+  msg.el = article;
   return article;
 }
 
-function setBusy(busy) {
-  sendButton.disabled = busy;
-  input.disabled = busy;
-  sendButton.textContent = busy ? "..." : "ارسال";
+/* ── پیام دستیار (پوسته؛ محتوای آن بر اساس وضعیت پر می‌شود) ── */
+function buildAssistantMessage(msg) {
+  const article = el('article', 'msg msg-assistant');
+
+  const head = el('div', 'msg-head');
+  head.innerHTML =
+    '<span class="msg-avatar" aria-hidden="true">' + ICONS.star.replace('stroke-width="1.7"', 'stroke-width="1.9"') + '</span>' +
+    '<span class="msg-name">دستیار پژوهشی</span>';
+
+  if (msg.qtype) {
+    const chip = el('span', 'chip-qtype');
+    chip.textContent = msg.qtype;
+    head.appendChild(chip);
+  }
+  if (msg.status === 'stopped') {
+    head.appendChild(el('span', 'chip-status is-stopped', 'متوقف‌شده'));
+  } else if (msg.status === 'incomplete') {
+    head.appendChild(el('span', 'chip-status is-incomplete', 'ناقص'));
+  }
+  article.appendChild(head);
+
+  const body = el('div', 'msg-body');
+  article.appendChild(body);
+  msg.el = article;
+  msg.bodyEl = body;
+  renderAssistantBody(msg);
+  return article;
 }
 
-form.addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const question = input.value.trim();
-  if (!question || sendButton.disabled) return;
+/* بدنه پیام دستیار بر اساس وضعیت */
+function renderAssistantBody(msg) {
+  const body = msg.bodyEl;
+  body.innerHTML = '';
 
-  addMessage("user", question);
-  input.value = "";
-  setBusy(true);
-  const pending = addMessage("assistant", "در حال بررسی منبع و آماده‌سازی پاسخ…");
+  if (msg.status === 'pending') {
+    body.appendChild(buildPendingBody(msg));
+    return;
+  }
+
+  if (msg.status === 'complete') {
+    const md = el('div', 'md');
+    renderAnswerInto(md, msg.content);
+    body.appendChild(md);
+
+    if (msg.refs && msg.refs.length) body.appendChild(buildRefsSection(msg));
+    if (msg.followups && msg.followups.length) body.appendChild(buildFollowupsSection(msg));
+    body.appendChild(buildAssistantActions(msg));
+    return;
+  }
+
+  if (msg.status === 'error') {
+    body.appendChild(buildErrorBody(msg));
+    return;
+  }
+
+  if (msg.status === 'stopped') {
+    const box = el('div', 'stopped-body', ICONS.stopSquare + '<span>تولید پاسخ متوقف شد و پاسخی دریافت نشد.</span>');
+    body.appendChild(box);
+    body.appendChild(buildAssistantActions(msg));
+    return;
+  }
+}
+
+/* ── وضعیت انتظار ── */
+function buildPendingBody(msg) {
+  const wrap = el('div', 'pending-body');
+  const dots = el('div', 'waiting-dots', '<i></i><i></i><i></i>');
+  const line = el('p', 'waiting-line');
+  line.textContent = nextWaitingLine();
+  wrap.append(dots, line);
+  msg.waitLineEl = line;
+  return wrap;
+}
+
+function nextWaitingLine() {
+  let i;
+  do { i = Math.floor(Math.random() * WAITING_LINES.length); }
+  while (i === state.lastWaitLine && WAITING_LINES.length > 1);
+  state.lastWaitLine = i;
+  return WAITING_LINES[i];
+}
+
+function startWaitingRotation(msg) {
+  stopWaitingRotation();
+  state.waitTimer = setInterval(() => {
+    if (!msg.waitLineEl) return;
+    msg.waitLineEl.classList.add('swap-out');
+    setTimeout(() => {
+      if (!msg.waitLineEl) return;
+      msg.waitLineEl.textContent = nextWaitingLine();
+      msg.waitLineEl.classList.remove('swap-out');
+      msg.waitLineEl.classList.add('swap-in');
+      setTimeout(() => msg.waitLineEl && msg.waitLineEl.classList.remove('swap-in'), 450);
+    }, 320);
+  }, CONFIG.WAITING_INTERVAL_MS);
+}
+
+function stopWaitingRotation() {
+  if (state.waitTimer) { clearInterval(state.waitTimer); state.waitTimer = null; }
+}
+
+/* ── بخش منابع (جمع‌شونده) ── */
+function buildRefsSection(msg) {
+  const section = el('div', 'msg-refs');
+
+  const toggle = el('button', 'refs-toggle', ICONS.doc +
+    '<span>منابع پاسخ</span>' + ICONS.chevron +
+    '<span class="refs-count">' + toPersianDigits(msg.refs.length) + ' مورد</span>');
+  toggle.type = 'button';
+  toggle.setAttribute('aria-expanded', 'false');
+
+  const list = el('ul', 'refs-list');
+  list.hidden = true;
+  msg.refs.forEach((ref) => {
+    const li = el('li', null, ICONS.doc);
+    const content = el('div', 'ref-content');
+    if (ref.url) {
+      const link = document.createElement('a');
+      link.href = ref.url;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer nofollow';
+      link.textContent = ref.title;
+      content.appendChild(link);
+    } else {
+      const title = document.createElement('span');
+      title.textContent = ref.title;
+      content.appendChild(title);
+    }
+    if (ref.type) {
+      const kind = document.createElement('small');
+      kind.textContent = ref.type;
+      content.appendChild(kind);
+    }
+    li.appendChild(content);
+    list.appendChild(li);
+  });
+
+  toggle.addEventListener('click', () => {
+    const open = toggle.getAttribute('aria-expanded') === 'true';
+    toggle.setAttribute('aria-expanded', String(!open));
+    list.hidden = open;
+  });
+
+  section.append(toggle, list);
+  return section;
+}
+
+/* ── پرسش‌های پیشنهادی (فیلد مستقل؛ یک کلیک = ارسال مستقیم) ── */
+function buildFollowupsSection(msg) {
+  const wrap = el('div', 'msg-followups');
+  msg.followups.forEach((q) => {
+    const btn = el('button', 'followup-btn', ICONS.arrowNext);
+    const span = el('span');
+    span.textContent = q;
+    btn.prepend(span);
+    btn.type = 'button';
+    btn.title = 'ارسال این پرسش';
+    btn.addEventListener('click', () => {
+      if (state.busy) return;
+      sendMessage(q);
+    });
+    wrap.appendChild(btn);
+  });
+  return wrap;
+}
+
+/* ── عملیات پیام دستیار: کپی، بازتولید، پسندیدن، نپسندیدن ── */
+function buildAssistantActions(msg) {
+  const actions = el('div', 'msg-actions');
+
+  if (msg.status === 'complete') {
+    const copyBtn = el('button', 'act act-copy', ICONS.copy + '<span>کپی پاسخ</span>');
+    copyBtn.type = 'button';
+    copyBtn.setAttribute('aria-label', 'کپی متن پاسخ');
+    copyBtn.addEventListener('click', () => {
+      /* متن خام Markdown کپی می‌شود تا قالب‌بندی حفظ شود */
+      copyText(msg.content || '', copyBtn);
+    });
+    actions.appendChild(copyBtn);
+  }
+
+  const regenBtn = el('button', 'act act-regen', ICONS.refresh +
+    '<span>' + (msg.status === 'complete' ? 'بازتولید پاسخ' : 'تلاش دوباره') + '</span>');
+  regenBtn.type = 'button';
+  regenBtn.setAttribute('aria-label', msg.status === 'complete' ? 'تولید دوباره پاسخ' : 'ارسال دوباره پرسش');
+  regenBtn.addEventListener('click', () => {
+    if (state.busy || state.messages.length < 2) return;
+    regenerateMessage(msg);
+  });
+  actions.appendChild(regenBtn);
+
+  if (msg.status === 'complete') {
+    const upBtn = el('button', 'act act-up' + (msg.feedback === 'up' ? ' is-active' : ''),
+      ICONS.thumbUp + '<span>پسندیدم</span>');
+    upBtn.type = 'button';
+    upBtn.setAttribute('aria-label', 'پسندیدن پاسخ');
+    upBtn.setAttribute('aria-pressed', String(msg.feedback === 'up'));
+    upBtn.addEventListener('click', () => setFeedback(msg, 'up'));
+
+    const downBtn = el('button', 'act act-down is-down' + (msg.feedback === 'down' ? ' is-active' : ''),
+      ICONS.thumbDown + '<span>نپسندیدم</span>');
+    downBtn.type = 'button';
+    downBtn.setAttribute('aria-label', 'نپسندیدن پاسخ');
+    downBtn.setAttribute('aria-pressed', String(msg.feedback === 'down'));
+    downBtn.addEventListener('click', () => setFeedback(msg, 'down'));
+
+    actions.append(upBtn, downBtn);
+  }
+  return actions;
+}
+
+function setFeedback(msg, kind) {
+  msg.feedback = msg.feedback === kind ? null : kind;
+  const root = msg.el;
+  if (!root) return;
+  const up = root.querySelector('.act-up');
+  const down = root.querySelector('.act-down');
+  if (up) { up.classList.toggle('is-active', msg.feedback === 'up'); up.setAttribute('aria-pressed', String(msg.feedback === 'up')); }
+  if (down) { down.classList.toggle('is-active', msg.feedback === 'down'); down.setAttribute('aria-pressed', String(msg.feedback === 'down')); }
+}
+
+/* ── کارت خطا ── */
+function buildErrorBody(msg) {
+  const info = msg.error || {};
+  const card = el('div', 'msg-error');
+  const body = el('div', 'msg-error-body');
+
+  const title = el('p', 'msg-error-title', info.message || MSG.server);
+  body.appendChild(title);
+
+  if (info.status) {
+    const detail = el('p', 'msg-error-detail');
+    detail.textContent = 'کد وضعیت سرور: HTTP ' + info.status;
+    body.appendChild(detail);
+  }
+
+  const tech = [];
+  if (info.providerStatus) tech.push('provider_status: ' + info.providerStatus);
+  if (info.providerDetail) tech.push('provider_detail: ' + info.providerDetail);
+  if (tech.length) {
+    const det = el('details', 'tech-detail');
+    const summary = el('summary');
+    summary.textContent = 'جزئیات فنی';
+    const pre = el('pre');
+    pre.textContent = tech.join('\n');
+    det.append(summary, pre);
+    body.appendChild(det);
+  }
+
+  const retry = el('button', 'retry-btn', ICONS.refresh + '<span>تلاش مجدد</span>');
+  retry.type = 'button';
+  retry.addEventListener('click', () => {
+    if (state.busy) return;
+    retryMessage(msg);
+  });
+  body.appendChild(retry);
+
+  card.append(el('span', null, ICONS.alert), body);
+  return card;
+}
+
+/* ════════════════════════════════════════════════════════════════
+   مشتری API
+   ════════════════════════════════════════════════════════════════ */
+function apiErrorForStatus(status) {
+  if (status === 429) return MSG.tooMany;
+  if (status === 400) return MSG.badRequest;
+  return MSG.server;
+}
+
+async function requestChat(message, history, signal) {
+  let res;
+  try {
+    res = await fetch(CONFIG.API_BASE + CONFIG.ENDPOINT_CHAT, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: message, history: history }),
+      signal: signal,
+    });
+  } catch (err) {
+    if (err && (err.name === 'AbortError' || err.code === 20)) throw err;
+    throw { message: MSG.network, cause: 'network' };
+  }
+
+  const raw = await res.text().catch(() => '');
+  if (signal && signal.aborted) {
+    const abortErr = new Error('aborted');
+    abortErr.name = 'AbortError';
+    throw abortErr;
+  }
+  let data = null;
+  try { data = JSON.parse(raw); } catch (e) { /* پاسخ غیر JSON */ }
+
+  if (!res.ok || !data || (data.error && !('answer' in data) && !('response' in data))) {
+    const persian = (data && data.error) || apiErrorForStatus(res.status);
+    throw {
+      message: persian,
+      status: res.status,
+      providerStatus: data ? data.provider_status : undefined,
+      providerDetail: data ? data.provider_detail : undefined,
+    };
+  }
+
+  const answer = typeof data.answer === 'string' ? data.answer : data.response;
+  if (typeof answer !== 'string' || !answer.trim()) {
+    throw { message: MSG.emptyAnswer, status: res.status };
+  }
+  data.answer = answer;
+  return data;
+}
+
+/* ════════════════════════════════════════════════════════════════
+   ساخت تاریخچه گفتگو برای API
+   ════════════════════════════════════════════════════════════════ */
+function buildHistory(uptoIndex) {
+  const history = [];
+  for (let i = 0; i < uptoIndex && i < state.messages.length; i++) {
+    const m = state.messages[i];
+    if (m.role === 'user' && m.content) {
+      history.push({ role: 'user', content: m.content });
+    } else if (m.role === 'assistant' && m.status === 'complete' && m.content) {
+      history.push({ role: 'assistant', content: m.content });
+    }
+  }
+  return history.slice(-CONFIG.HISTORY_LIMIT);
+}
+
+/* ════════════════════════════════════════════════════════════════
+   جریان ارسال / دریافت
+   ════════════════════════════════════════════════════════════════ */
+function setBusy(busy) {
+  state.busy = busy;
+  dom.body.classList.toggle('is-busy', busy);
+  dom.composer.classList.toggle('is-busy', busy);
+  if (busy) {
+    dom.sendBtn.setAttribute('aria-label', 'توقف پاسخ');
+    dom.sendBtn.setAttribute('title', 'توقف تولید پاسخ');
+    dom.sendBtn.setAttribute('type', 'button'); // جلوگیری از submit هنگام توقف
+  } else {
+    dom.sendBtn.setAttribute('aria-label', 'ارسال پرسش');
+    dom.sendBtn.setAttribute('title', 'ارسال (Enter)');
+    dom.sendBtn.setAttribute('type', 'submit');
+  }
+}
+
+async function runAssistantTurn(assistantMsg, question, historyBase) {
+  const ctrl = new AbortController();
+  state.abortCtrl = ctrl;
+  state.abortReason = null;
+  const timeoutId = setTimeout(() => {
+    if (state.abortCtrl === ctrl) {
+      state.abortReason = 'timeout';
+      ctrl.abort();
+    }
+  }, CONFIG.REQUEST_TIMEOUT_MS);
+  startWaitingRotation(assistantMsg);
+  scrollToBottom();
 
   try {
-    const response = await fetch(CHAT_API_URL, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ message: question })
-    });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      const detail = data.provider_detail ? "\nجزئیات سرویس: " + data.provider_detail : "";
-      const status = data.provider_status ? " (کد " + data.provider_status + ")" : " (HTTP " + response.status + ")";
-      throw new Error((data.error || "سرویس پاسخ‌گویی هنوز آماده نیست.") + status + detail);
-    }
+    const data = await requestChat(question, historyBase, ctrl.signal);
 
-    const answer = data.answer || data.response;
-    if (!answer) throw new Error("پاسخ معتبری از سرور دریافت نشد.");
-    pending.querySelector(".message-body").textContent = answer;
+    assistantMsg.status = 'complete';
+    assistantMsg.content = data.answer;
+    assistantMsg.refs = normalizeRefs(data.references);
+    assistantMsg.qtype = mapQuestionType(data.question_type);
+    assistantMsg.followups = normalizeFollowups(data.follow_up_questions);
 
-    const source = data.source || data.citation ||
-      (data.page ? "منبع: فایل آزمایشی، صفحه " + data.page : "");
-    if (source) {
-      const cite = document.createElement("div");
-      cite.className = "message-source";
-      cite.textContent = source;
-      pending.appendChild(cite);
+    rebuildAssistantNode(assistantMsg);
+  } catch (err) {
+    if (err && (err.name === 'AbortError' || err.code === 20 || err === 'aborted')) {
+      if (state.abortReason === 'timeout') {
+        assistantMsg.status = 'error';
+        assistantMsg.error = { message: MSG.timeout };
+        if (!dom.input.value.trim()) dom.input.value = question;
+      } else {
+        assistantMsg.status = 'stopped';
+        assistantMsg.content = null;
+      }
+      rebuildAssistantNode(assistantMsg);
+    } else {
+      assistantMsg.status = 'error';
+      assistantMsg.error = err && err.message ? err : { message: MSG.server };
+      if (err && (err.status || err.providerStatus || err.providerDetail)) {
+        assistantMsg.error = {
+          message: err.message || MSG.server,
+          status: err.status,
+          providerStatus: err.providerStatus,
+          providerDetail: err.providerDetail,
+        };
+      }
+      rebuildAssistantNode(assistantMsg);
+
+      /* حفظ متن پرسش کاربر هنگام خطا */
+      if (!dom.input.value.trim()) dom.input.value = question;
     }
-  } catch (error) {
-    pending.querySelector(".message-body").textContent =
-      error.message || "ارتباط با سرویس برقرار نشد. پس از اتصال backend دوباره تلاش کنید.";
   } finally {
+    clearTimeout(timeoutId);
+    stopWaitingRotation();
+    if (state.abortCtrl === ctrl) {
+      state.abortCtrl = null;
+      state.abortReason = null;
+    }
     setBusy(false);
-    input.focus();
+    autoGrowInput();
+    scrollToBottom();
+    dom.input.focus({ preventScroll: true });
+  }
+}
+
+/* تبدیل references به فهرست عنوان‌های یکتا (بدون عنوان ساختگی) */
+function safeReferenceUrl(value) {
+  if (typeof value !== 'string' || !value.trim()) return '';
+  try {
+    const url = new URL(value.trim(), window.location.href);
+    return (url.protocol === 'http:' || url.protocol === 'https:') ? url.href : '';
+  } catch (e) {
+    return '';
+  }
+}
+
+function normalizeRefs(refs) {
+  if (!Array.isArray(refs)) return [];
+  const seen = new Set();
+  const out = [];
+  refs.forEach((item) => {
+    let title = '';
+    let type = '';
+    let url = '';
+    if (typeof item === 'string') {
+      title = item;
+    } else if (item && typeof item === 'object') {
+      title = item.title || item.document_title || item.doc_title || item.name || item.document || item.source || '';
+      type = item.type || item.kind || '';
+      url = safeReferenceUrl(item.url || item.link || '');
+    }
+    title = String(title || '').replace(/\s+/g, ' ').trim();
+    if (!title) return;
+    const key = title.replace(/ي/g, 'ی').replace(/ك/g, 'ک').toLocaleLowerCase('fa');
+    if (seen.has(key)) return;
+    seen.add(key);
+    out.push({ title, type: String(type || '').trim(), url });
+  });
+  return out;
+}
+
+function normalizeFollowups(followups) {
+  if (!Array.isArray(followups)) return [];
+  const seen = new Set();
+  const out = [];
+  followups.forEach((item) => {
+    const raw = typeof item === 'string' ? item : (item && typeof item === 'object' ? (item.question || item.text || '') : '');
+    const text = String(raw || '').replace(/\s+/g, ' ').trim();
+    if (text.length < 4) return;
+    const key = text.toLocaleLowerCase('fa');
+    if (!seen.has(key) && out.length < 3) { seen.add(key); out.push(text); }
+  });
+  return out;
+}
+
+const QUESTION_TYPE_LABELS = {
+  conceptual: 'مفهومی', concept: 'مفهومی', semantic: 'مفهومی',
+  explicit: 'عبارت صریح', direct: 'مستقیم', exact: 'عبارت صریح',
+  latest: 'آخرین موضع', latest_position: 'آخرین موضع', recent: 'آخرین موضع',
+  analytical: 'تحلیلی', analysis: 'تحلیلی', comparison: 'تطبیقی', comparative: 'تطبیقی',
+  factual: 'واقع‌محور', general: 'عمومی', timeline: 'زمان‌محور', summary: 'خلاصه',
+};
+
+function mapQuestionType(value) {
+  const raw = String(value || '').trim();
+  return raw ? (QUESTION_TYPE_LABELS[raw.toLowerCase()] || raw) : null;
+}
+
+function rebuildAssistantNode(msg) {
+  const oldNode = msg.el; /* گره پیشین پیش از ساخته‌شدن گره جدید ذخیره می‌شود */
+  const article = buildAssistantMessage(msg);
+  if (oldNode && oldNode.parentNode) {
+    oldNode.parentNode.replaceChild(article, oldNode);
+  } else {
+    dom.messages.appendChild(article);
+  }
+  scrollToBottom();
+}
+
+/* ════════════════════════════════════════════════════════════════
+   ارسال پیام (تازه، آماده، پیشنهادی یا ویرایش‌شده)
+   ════════════════════════════════════════════════════════════════ */
+function ensureChatView() {
+  if (dom.chatView.hidden) {
+    dom.chatView.hidden = false;
+    dom.startView.hidden = true;
+    attachComposer('dock');
+    dom.dock.classList.remove('is-empty');
+  }
+}
+
+function sendMessage(question) {
+  if (state.busy) return;
+  const text = String(question || '').replace(/\s+$/g, '').replace(/^\s+/, '');
+  if (!text) { shakeComposer(); return; }
+
+  ensureChatView();
+  cancelEdit(true);
+
+  const userMsg = { role: 'user', content: text, status: 'complete' };
+  state.messages.push(userMsg);
+  dom.messages.appendChild(buildUserMessage(userMsg));
+
+  const assistantMsg = {
+    role: 'assistant', content: null, status: 'pending',
+    refs: [], qtype: null, followups: [], feedback: null,
+  };
+  state.messages.push(assistantMsg);
+  dom.messages.appendChild(buildAssistantMessage(assistantMsg));
+
+  dom.input.value = '';
+  autoGrowInput();
+  setBusy(true);
+
+  const historyBase = buildHistory(state.messages.length - 2);
+  runAssistantTurn(assistantMsg, text, historyBase);
+}
+
+/* ── بازتولید: همان پرسش پیشین، جایگزینی پاسخ در همان جایگاه ── */
+function regenerateMessage(targetMsg) {
+  if (state.busy) return;
+  const idx = state.messages.indexOf(targetMsg);
+  if (idx < 1) return;
+
+  /* یافتن پرسش کاربر پیش از این پاسخ */
+  let qIdx = idx - 1;
+  while (qIdx >= 0 && state.messages[qIdx].role !== 'user') qIdx--;
+  if (qIdx < 0) return;
+  const question = state.messages[qIdx].content;
+
+  targetMsg.status = 'pending';
+  targetMsg.content = null;
+  targetMsg.refs = [];
+  targetMsg.qtype = null;
+  targetMsg.followups = [];
+  targetMsg.error = null;
+  targetMsg.feedback = null;
+  rebuildAssistantNode(targetMsg);
+
+  setBusy(true);
+  const historyBase = buildHistory(qIdx);
+  runAssistantTurn(targetMsg, question, historyBase);
+}
+
+/* ── تلاش مجدد پس از خطا ── */
+function retryMessage(targetMsg) {
+  const idx = state.messages.indexOf(targetMsg);
+  if (idx < 1) return;
+  let qIdx = idx - 1;
+  while (qIdx >= 0 && state.messages[qIdx].role !== 'user') qIdx--;
+  if (qIdx < 0) return;
+  const question = state.messages[qIdx].content;
+
+  targetMsg.status = 'pending';
+  targetMsg.error = null;
+  rebuildAssistantNode(targetMsg);
+  setBusy(true);
+  const historyBase = buildHistory(qIdx);
+  runAssistantTurn(targetMsg, question, historyBase);
+}
+
+/* ════════════════════════════════════════════════════════════════
+   ویرایش پیام کاربر
+   ════════════════════════════════════════════════════════════════ */
+function startEdit(userMsg) {
+  if (state.busy) return;
+  const idx = state.messages.indexOf(userMsg);
+  if (idx < 0) return;
+
+  state.editingIndex = idx;
+  dom.input.value = userMsg.content;
+  autoGrowInput();
+  dom.editBanner.hidden = false;
+  dom.input.focus();
+  scrollToBottom();
+}
+
+function cancelEdit(silent) {
+  state.editingIndex = null;
+  dom.editBanner.hidden = true;
+  if (!silent) { dom.input.value = ''; autoGrowInput(); }
+}
+
+/* ارسال پس از ویرایش: پرسش ویرایش‌شده + جایگزینی همان جفت پرسش/پاسخ؛
+   سایر پیام‌های گفتگو دست‌نخورده می‌مانند */
+function submitEdit(newText) {
+  const idx = state.editingIndex;
+  if (idx === null || idx === undefined) return false;
+  const userMsg = state.messages[idx];
+  if (!userMsg || userMsg.role !== 'user') return false;
+
+  /* ویرایش یک پرسش، پاسخ آن و همه پیام‌های بعدی را از تاریخچه حذف می‌کند؛
+     پاسخ‌های بعدی به متن پرسش قبلی وابسته‌اند و نباید در زمینه جدید باقی بمانند. */
+  const removedMessages = state.messages.splice(idx + 1);
+  removedMessages.forEach((message) => {
+    if (message.el && message.el.parentNode) message.el.parentNode.removeChild(message.el);
+  });
+  userMsg.content = newText;
+  const oldUserNode = userMsg.el;
+  const rebuiltUser = buildUserMessage(userMsg);
+  if (oldUserNode && oldUserNode.parentNode) oldUserNode.parentNode.replaceChild(rebuiltUser, oldUserNode);
+  else dom.messages.appendChild(rebuiltUser);
+
+  const nextIdx = idx + 1;
+  state.editingIndex = null;
+  dom.editBanner.hidden = true;
+
+  const assistantMsg = {
+    role: 'assistant', content: null, status: 'pending',
+    refs: [], qtype: null, followups: [], feedback: null,
+  };
+
+  /* درج پاسخ جدید بلافاصله پس از پیام کاربر */
+  state.messages.splice(nextIdx, 0, assistantMsg);
+  if (userMsg.el && userMsg.el.nextSibling) {
+    dom.messages.insertBefore(buildAssistantMessage(assistantMsg), userMsg.el.nextSibling);
+  } else {
+    dom.messages.appendChild(buildAssistantMessage(assistantMsg));
+  }
+
+  dom.input.value = '';
+  autoGrowInput();
+  setBusy(true);
+  const historyBase = buildHistory(idx);
+  runAssistantTurn(assistantMsg, newText, historyBase);
+  return true;
+}
+
+dom.editCancel.addEventListener('click', () => cancelEdit(false));
+
+/* ════════════════════════════════════════════════════════════════
+   کادر ورودی
+   ════════════════════════════════════════════════════════════════ */
+function autoGrowInput() {
+  const ta = dom.input;
+  ta.style.height = 'auto';
+  const h = Math.min(ta.scrollHeight, CONFIG.MAX_INPUT_HEIGHT);
+  ta.style.height = h + 'px';
+  ta.style.overflowY = ta.scrollHeight > CONFIG.MAX_INPUT_HEIGHT ? 'auto' : 'hidden';
+}
+
+function shakeComposer() {
+  dom.composer.classList.remove('is-shake');
+  void dom.composer.offsetWidth; /* راه‌اندازی مجدد انیمیشن */
+  dom.composer.classList.add('is-shake');
+  dom.input.focus({ preventScroll: true });
+}
+
+dom.input.addEventListener('input', autoGrowInput);
+
+dom.input.addEventListener('keydown', (event) => {
+  if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+    event.preventDefault();
+    if (state.busy) return; /* جلوگیری از ارسال هم‌زمان */
+    dom.composer.requestSubmit();
+  }
+  if (event.key === 'Escape' && state.editingIndex !== null) {
+    cancelEdit(false);
   }
 });
 
-input.addEventListener("keydown", (event) => {
-  if (event.key === "Enter" && !event.shiftKey) {
+dom.composer.addEventListener('submit', (event) => {
+  event.preventDefault();
+  if (state.busy) return;
+
+  const text = dom.input.value.trim();
+  if (!text) { shakeComposer(); return; }
+
+  if (state.editingIndex !== null) {
+    if (!submitEdit(text)) { shakeComposer(); }
+    return;
+  }
+  sendMessage(text);
+});
+
+/* دکمه ارسال / توقف */
+dom.sendBtn.addEventListener('click', (event) => {
+  if (state.busy) {
     event.preventDefault();
-    form.requestSubmit();
+    event.stopPropagation();
+    stopGeneration();
   }
 });
+
+/* توقف واقعی تولید پاسخ: لغو درخواست تا حد ممکن به سرور منتقل می‌شود */
+function stopGeneration() {
+  if (!state.busy) return;
+  if (state.abortCtrl) { state.abortReason = 'user'; state.abortCtrl.abort(); }
+  stopWaitingRotation();
+}
+
+/* ════════════════════════════════════════════════════════════════
+   پرسش‌های آماده
+   ════════════════════════════════════════════════════════════════ */
+dom.readyGrid.addEventListener('click', (event) => {
+  const chip = event.target.closest('.ready-chip');
+  if (!chip || state.busy) return;
+  const question = chip.textContent.trim();
+  if (question) sendMessage(question);
+});
+
+/* ════════════════════════════════════════════════════════════════
+   جابه‌جایی کادر ورودی (صفحه آغازین ↔ پایین گفتگو)
+   ════════════════════════════════════════════════════════════════ */
+function attachComposer(where) {
+  if (where === 'start') {
+    dom.startSlot.appendChild(dom.composer);
+    dom.dock.classList.add('is-empty');
+  } else {
+    dom.dockInner.insertBefore(dom.composer, dom.editBanner);
+    dom.dock.classList.remove('is-empty');
+  }
+}
+
+/* ════════════════════════════════════════════════════════════════
+   پیمایش و چسبیدن به پایین
+   ════════════════════════════════════════════════════════════════ */
+function scrollToBottom(force) {
+  if (!force && !state.autoStick) return;
+  requestAnimationFrame(() => {
+    dom.appBody.scrollTo({ top: dom.appBody.scrollHeight, behavior: force ? 'auto' : 'smooth' });
+  });
+}
+
+dom.appBody.addEventListener('scroll', () => {
+  const nearBottom = dom.appBody.scrollHeight - dom.appBody.scrollTop - dom.appBody.clientHeight < 160;
+  state.autoStick = nearBottom;
+}, { passive: true });
