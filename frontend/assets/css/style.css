@@ -998,3 +998,104 @@ body.is-busy .followup-btn { opacity: 0.55; pointer-events: none; }
   background: var(--brand);
   color: #fff;
   cursor: pointer;
+  transition: background-color 0.18s ease, transform 0.13s ease, box-shadow 0.18s ease;
+  box-shadow: 0 4px 14px rgba(10, 74, 57, 0.24);
+}
+.send-btn svg { width: 21px; height: 21px; }
+.send-btn:hover { background: var(--brand-strong); }
+.send-btn:active { transform: scale(0.93); }
+
+.send-btn .icon-stop { display: none; }
+.composer.is-busy .send-btn {
+  background: var(--danger);
+  box-shadow: 0 4px 14px rgba(179, 38, 30, 0.22);
+  animation: breathe 1.6s ease-in-out infinite;
+}
+@keyframes breathe { 0%, 100% { box-shadow: 0 4px 14px rgba(179, 38, 30, 0.2); } 50% { box-shadow: 0 4px 22px rgba(179, 38, 30, 0.38); } }
+.composer.is-busy .icon-send { display: none; }
+.composer.is-busy .icon-stop { display: block; }
+.composer.is-busy .send-btn { background: var(--danger-strong); }
+
+.composer-hint {
+  margin: 8px 2px 0;
+  text-align: center;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.9;
+  user-select: none;
+}
+.ch-key {
+  display: inline-block;
+  padding: 1px 7px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  font-size: 10.5px;
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+.ch-dot { margin: 0 5px; opacity: 0.5; }
+
+/* لمس: دکمه‌های عملیاتی بزرگ‌تر برای انگشت */
+@media (hover: none) and (pointer: coarse) {
+  .act { padding: 8px 12px; font-size: 12.5px; }
+  .refs-toggle { min-height: 44px; }
+  .followup-btn { min-height: 40px; }
+  .icon-btn { width: 44px; height: 44px; }
+}
+
+/* ════════════════════════════════════════════════════════════════
+   پانوشت
+   ════════════════════════════════════════════════════════════════ */
+
+.footer {
+  flex: none;
+  padding: 16px 16px calc(14px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
+  text-align: center;
+}
+.disclaimer { margin: 0; color: var(--muted); font-size: 11.5px; line-height: 2; max-width: 640px; margin-inline: auto; }
+.footer-meta { margin: 7px 0 0; color: var(--muted); font-size: 11px; opacity: 0.8; }
+
+/* ════════════════════════════════════════════════════════════════
+   واکنش‌گرایی
+   ════════════════════════════════════════════════════════════════ */
+
+@media (max-width: 640px) {
+  .composer-hint .ch-key, .composer-hint .ch-part, .composer-hint .ch-dot { display: none; }
+  .composer-hint { font-size: 10.5px; }
+  .topbar-inner { height: 54px; }
+  .brand-tagline { display: none; }
+  .badge-version { padding: 3px 9px; font-size: 10.5px; }
+  .service-status { min-height: 34px; padding: 5px 8px; gap: 6px; }
+  .service-status .health-label { font-size: 10px; }
+  .new-chat-btn { width: 36px; height: 36px; }
+}
+
+@media (min-width: 641px) and (max-width: 1023px) {
+  /* تبلت */
+  .chat-inner { width: min(760px, 100% - 44px); }
+}
+
+@media (min-width: 1024px) {
+  /* دسکتاپ: از فضای افقی بهتر استفاده می‌شود */
+  .chat-inner { width: min(860px, 100% - 56px); padding-top: 26px; }
+  .msg-bubble { max-width: min(600px, 78%); }
+  .ready-grid { grid-template-columns: repeat(auto-fit, minmax(226px, 1fr)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* چیدمان چاپ */
+@media print {
+  .topbar, .composer-dock, .composer-hint, .footer, .msg-actions, .msg-followups { display: none !important; }
+  .app-shell { height: auto; overflow: visible; }
+}
