@@ -1,5 +1,5 @@
 /* ════════════════════════════════════════════════════════════════
-   راهبر-AI — دستیار پژوهشی فارسی
+   رهبر AI — دستیار پژوهشی فارسی
    طراحی: مدرن، مینیمال، رسمی و پژوهشی · موبایل-اول · RTL کامل
    تم: روشن / تاریک · فونت: Vazirmatn (متغیر، لوکال)
    ════════════════════════════════════════════════════════════════ */
@@ -1098,4 +1098,21 @@ body.is-busy .followup-btn { opacity: 0.55; pointer-events: none; }
 @media print {
   .topbar, .composer-dock, .composer-hint, .footer, .msg-actions, .msg-followups { display: none !important; }
   .app-shell { height: auto; overflow: visible; }
+}
+
+
+/* اصلاح نمایش اجزای اختیاری و وضعیت دکمه ارسال */
+[hidden] { display: none !important; }
+.send-btn .icon-send { display: block !important; }
+.send-btn .icon-stop { display: none !important; }
+.composer.is-busy .send-btn .icon-send { display: none !important; }
+.composer.is-busy .send-btn .icon-stop { display: block !important; }
+.composer-dock .disclaimer {
+  max-width: 760px;
+  margin: 10px auto 0;
+  padding: 0 8px 4px;
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.9;
+  text-align: center;
 }
