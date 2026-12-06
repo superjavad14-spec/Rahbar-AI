@@ -197,14 +197,15 @@
       <div class="feedback-handle" aria-hidden="true"></div>
       <h2 id="feedback-title">چرا این پاسخ را نپسندیدید؟</h2>
       <p class="feedback-intro">دلیل را انتخاب کنید تا بتوانیم کیفیت پاسخ‌ها را بهتر ارزیابی کنیم.</p>
+      <p class="feedback-privacy">با ثبت بازخورد، پرسش و بخشی از پاسخ برای بهبود کیفیت، بدون شناسه کاربری ذخیره می‌شود.</p>
       <fieldset class="feedback-options">
         <legend class="sr-only">دلیل نپسندیدن پاسخ</legend>
-        <label><input type="radio" name="feedback-reason" value="پاسخ نادرست یا دارای خطا" required><span>پاسخ نادرست یا دارای خطا</span></label>
-        <label><input type="radio" name="feedback-reason" value="منابع یا استنادهای نامعتبر"><span>منابع یا استنادهای نامعتبر</span></label>
-        <label><input type="radio" name="feedback-reason" value="پاسخ نامرتبط با پرسش"><span>پاسخ نامرتبط با پرسش</span></label>
-        <label><input type="radio" name="feedback-reason" value="پاسخ ناقص یا مبهم"><span>پاسخ ناقص یا مبهم</span></label>
-        <label><input type="radio" name="feedback-reason" value="نگارش یا قالب‌بندی نامناسب"><span>نگارش یا قالب‌بندی نامناسب</span></label>
-        <label><input type="radio" name="feedback-reason" value="سایر"><span>سایر</span></label>
+        <label><input type="radio" name="feedback-reason" value="incorrect" required><span>پاسخ نادرست یا دارای خطا</span></label>
+        <label><input type="radio" name="feedback-reason" value="sources"><span>منابع یا استنادهای نامعتبر</span></label>
+        <label><input type="radio" name="feedback-reason" value="irrelevant"><span>پاسخ نامرتبط با پرسش</span></label>
+        <label><input type="radio" name="feedback-reason" value="incomplete"><span>پاسخ ناقص یا مبهم</span></label>
+        <label><input type="radio" name="feedback-reason" value="formatting"><span>نگارش یا قالب‌بندی نامناسب</span></label>
+        <label><input type="radio" name="feedback-reason" value="other"><span>سایر</span></label>
       </fieldset>
       <label class="feedback-details-label" for="feedback-details">توضیح بیشتر (اختیاری)</label>
       <textarea id="feedback-details" name="feedback-details" rows="3" maxlength="800" placeholder="اگر توضیحی دارید، اینجا بنویسید…"></textarea>
