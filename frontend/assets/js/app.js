@@ -997,3 +997,94 @@ dom.appBody.addEventListener('scroll', () => {
   const nearBottom = dom.appBody.scrollHeight - dom.appBody.scrollTop - dom.appBody.clientHeight < 160;
   state.autoStick = nearBottom;
 }, { passive: true });
+
+/* ════════════════════════════════════════════════════════════════
+   صفحه‌کلید موبایل: کادر ورودی همیشه دیده شود
+   ════════════════════════════════════════════════════════════════ */
+if (window.visualViewport) {
+  let keyboardOpen = false;
+  const onVpChange = () => {
+    const kb = Math.max(0, window.innerHeight - window.visualViewport.height);
+    if (kb > 60 && !keyboardOpen) {
+      keyboardOpen = true;
+      dom.shell.style.height = window.visualViewport.height + 'px';
+      scrollToBottom(true);
+    } else if (kb <= 60 && keyboardOpen) {
+      keyboardOpen = false;
+      dom.shell.style.height = '';
+    }
+  };
+  window.visualViewport.addEventListener('resize', onVpChange);
+}
+
+/* ════════════════════════════════════════════════════════════════
+   وضعیت سرویس از /health — فقط دسترسی به API را نشان می‌دهد، نه سلامت مدل
+   ════════════════════════════════════════════════════════════════ */
+function setHealthState(value) {
+  if (!dom.healthBtn || !dom.healthLabel) return;
+  const labels = { checking: 'در حال بررسی…', online: 'سرویس در دسترس', offline: 'عدم اتصال' };
+  dom.healthBtn.dataset.state = value;
+  dom.healthLabel.textContent = labels[value] || labels.offline;
+  dom.healthBtn.setAttribute('aria-label', 'وضعیت سرویس: ' + (labels[value] || labels.offline) + '؛ برای بررسی دوباره کلیک کنید');
+}
+
+async function checkHealth(manual) {
+  if (!dom.healthBtn) return;
+  const sequence = ++state.healthCheckSeq;
+  setHealthState('checking');
+  const ctrl = new AbortController();
+  const timeout = setTimeout(() => ctrl.abort(), CONFIG.HEALTH_TIMEOUT_MS);
+  try {
+    const response = await fetch(CONFIG.API_BASE + CONFIG.ENDPOINT_HEALTH, { cache: 'no-store', signal: ctrl.signal });
+    let payload = null;
+    try { payload = await response.json(); } catch (e) { /* پاسخ غیر JSON */ }
+    if (sequence !== state.healthCheckSeq) return;
+    const online = response.ok && !!payload && payload.ok !== false;
+    setHealthState(online ? 'online' : 'offline');
+    if (manual) toast(online ? 'success' : 'error', online ? 'مسیر سلامت API پاسخ مثبت داد.' : 'سرویس سلامت پاسخ موفقی نداد.');
+  } catch (e) {
+    if (sequence === state.healthCheckSeq) setHealthState('offline');
+    if (manual && sequence === state.healthCheckSeq) toast('error', 'اتصال به سرویس برقرار نشد.');
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+/* ════════════════════════════════════════════════════════════════
+   آغاز گفت‌وگوی تازه — تاریخچه فقط در حافظه نشست است
+   ════════════════════════════════════════════════════════════════ */
+function startNewChat() {
+  if (state.busy) {
+    toast('info', 'ابتدا پاسخ جاری را متوقف کنید.');
+    return;
+  }
+  if (!state.messages.length) {
+    dom.input.focus({ preventScroll: true });
+    return;
+  }
+  const confirmed = window.confirm('گفت‌وگوی فعلی پاک شود و گفت‌وگوی تازه‌ای آغاز شود؟');
+  if (!confirmed) return;
+  state.messages = [];
+  state.editingIndex = null;
+  dom.messages.innerHTML = '';
+  dom.chatView.hidden = true;
+  dom.startView.hidden = false;
+  attachComposer('start');
+  dom.dock.classList.add('is-empty');
+  dom.editBanner.hidden = true;
+  dom.input.value = '';
+  autoGrowInput();
+  state.autoStick = true;
+  dom.appBody.scrollTo({ top: 0, behavior: 'auto' });
+  dom.input.focus({ preventScroll: true });
+}
+
+dom.healthBtn && dom.healthBtn.addEventListener('click', () => checkHealth(true));
+dom.newChatBtn && dom.newChatBtn.addEventListener('click', startNewChat);
+
+/* ════════════════════════════════════════════════════════════════
+   راه‌اندازی
+   ════════════════════════════════════════════════════════════════ */
+attachComposer('start');
+autoGrowInput();
+checkHealth(false);
