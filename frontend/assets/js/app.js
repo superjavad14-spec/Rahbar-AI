@@ -519,7 +519,7 @@ if (feedbackForm) {
     setFeedback(pendingFeedbackMessage, 'down', selected.value);
     pendingFeedbackMessage = null;
     feedbackDialog.close();
-    toast('success', 'بازخورد شما ثبت شد. سپاس از اطلاع‌رسانی شما.');
+    toast('success', 'دلیل نپسندیدن در همین گفت‌وگو ثبت شد. سپاس از اطلاع‌رسانی شما.');
   });
 }
 
