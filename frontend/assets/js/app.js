@@ -11,12 +11,9 @@ const CONFIG = {
   /* آدرس پیش‌فرض API تولید. برای آزمون‌های محلی می‌توان کلید
      rahbar-api-base-override را در localStorage تنظیم کرد. */
   API_BASE: (function () {
-    try {
-      const pageOverride = window.RAHBAR_API;
-      if (typeof pageOverride === 'string' && pageOverride.trim()) return pageOverride.trim().replace(/\/+$/, '');
-      const override = localStorage.getItem('rahbar-api-base-override');
-      if (override) return String(override).trim().replace(/\/+$/, '');
-    } catch (e) { /* مرورگر بدون localStorage */ }
+    const pageOverride = window.RAHBAR_API;
+    if (typeof pageOverride === 'string' && pageOverride.trim()) return pageOverride.trim().replace(/\/+$/, '');
+    // از localStorage استفاده نمی‌کنیم؛ آدرس آزمایشی قدیمی می‌تواند اتصال نسخه منتشرشده را خراب کند.
     return 'https://rahbar-ai-api.superjavad14.workers.dev';
   })(),
   ENDPOINT_CHAT: '/api/chat',
@@ -469,21 +466,71 @@ function buildAssistantActions(msg) {
     downBtn.type = 'button';
     downBtn.setAttribute('aria-label', 'نپسندیدن پاسخ');
     downBtn.setAttribute('aria-pressed', String(msg.feedback === 'down'));
-    downBtn.addEventListener('click', () => setFeedback(msg, 'down'));
+    downBtn.addEventListener('click', () => openFeedbackDialog(msg));
 
     actions.append(upBtn, downBtn);
   }
   return actions;
 }
 
-function setFeedback(msg, kind) {
-  msg.feedback = msg.feedback === kind ? null : kind;
+function setFeedback(msg, kind, reason) {
+  msg.feedback = kind;
+  if (kind === 'down' && reason) msg.feedbackReason = reason;
   const root = msg.el;
   if (!root) return;
   const up = root.querySelector('.act-up');
   const down = root.querySelector('.act-down');
   if (up) { up.classList.toggle('is-active', msg.feedback === 'up'); up.setAttribute('aria-pressed', String(msg.feedback === 'up')); }
   if (down) { down.classList.toggle('is-active', msg.feedback === 'down'); down.setAttribute('aria-pressed', String(msg.feedback === 'down')); }
+}
+
+let pendingFeedbackMessage = null;
+const feedbackDialog = document.getElementById('feedback-dialog');
+const feedbackForm = document.getElementById('feedback-form');
+const feedbackCancel = document.getElementById('feedback-cancel');
+
+function openFeedbackDialog(msg) {
+  if (!feedbackDialog || !feedbackForm) return;
+  pendingFeedbackMessage = msg;
+  feedbackForm.reset();
+  const priorReason = msg.feedbackReason;
+  if (priorReason) {
+    const prior = feedbackForm.querySelector('input[name="feedback-reason"][value="' + CSS.escape(priorReason) + '"]');
+    if (prior) prior.checked = true;
+  }
+  const details = feedbackForm.querySelector('#feedback-details');
+  if (details) details.value = msg.feedbackDetails || '';
+  if (typeof feedbackDialog.showModal === 'function') feedbackDialog.showModal();
+  else {
+    const reason = window.prompt('دلیل نپسندیدن پاسخ را بنویسید:');
+    if (reason && reason.trim()) setFeedback(msg, 'down', reason.trim());
+    pendingFeedbackMessage = null;
+  }
+}
+
+if (feedbackForm) {
+  feedbackForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    if (!pendingFeedbackMessage) return;
+    const selected = feedbackForm.querySelector('input[name="feedback-reason"]:checked');
+    if (!selected) return;
+    const details = feedbackForm.querySelector('#feedback-details');
+    pendingFeedbackMessage.feedbackDetails = details ? details.value.trim() : '';
+    setFeedback(pendingFeedbackMessage, 'down', selected.value);
+    pendingFeedbackMessage = null;
+    feedbackDialog.close();
+    toast('success', 'بازخورد شما ثبت شد. سپاس از اطلاع‌رسانی شما.');
+  });
+}
+
+if (feedbackCancel && feedbackDialog) {
+  feedbackCancel.addEventListener('click', () => feedbackDialog.close());
+}
+if (feedbackDialog) {
+  feedbackDialog.addEventListener('click', (event) => {
+    if (event.target === feedbackDialog) feedbackDialog.close();
+  });
+  feedbackDialog.addEventListener('close', () => { pendingFeedbackMessage = null; });
 }
 
 /* ── کارت خطا ── */
