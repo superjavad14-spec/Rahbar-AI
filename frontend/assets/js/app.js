@@ -473,15 +473,69 @@ function buildAssistantActions(msg) {
   return actions;
 }
 
-function setFeedback(msg, kind, reason) {
+function setFeedback(msg, kind, reason, details) {
   msg.feedback = kind;
-  if (kind === 'down' && reason) msg.feedbackReason = reason;
+  if (kind === 'down' && reason) {
+    msg.feedbackReason = reason;
+    msg.feedbackDetails = details || '';
+    void sendNegativeFeedback(msg, reason, msg.feedbackDetails);
+  }
   const root = msg.el;
   if (!root) return;
   const up = root.querySelector('.act-up');
   const down = root.querySelector('.act-down');
   if (up) { up.classList.toggle('is-active', msg.feedback === 'up'); up.setAttribute('aria-pressed', String(msg.feedback === 'up')); }
   if (down) { down.classList.toggle('is-active', msg.feedback === 'down'); down.setAttribute('aria-pressed', String(msg.feedback === 'down')); }
+}
+
+function createFeedbackId() {
+  if (window.crypto && typeof window.crypto.randomUUID === 'function') return window.crypto.randomUUID();
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = Math.random() * 16 | 0;
+    return (c === 'x' ? r : (r & 3 | 8)).toString(16);
+  });
+}
+
+function getQuestionForAssistant(message) {
+  const idx = state.messages.indexOf(message);
+  for (let i = idx - 1; i >= 0; i--) {
+    if (state.messages[i] && state.messages[i].role === 'user') return state.messages[i].content || '';
+  }
+  return '';
+}
+
+async function sendNegativeFeedback(message, reason, details) {
+  const question = getQuestionForAssistant(message);
+  if (!question || !message.content) {
+    toast('error', 'متن پرسش یا پاسخ برای ثبت بازخورد پیدا نشد.');
+    return false;
+  }
+  message.feedbackId = message.feedbackId || createFeedbackId();
+  try {
+    const response = await fetch(CONFIG.API_BASE + '/api/feedback', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'omit',
+      body: JSON.stringify({
+        feedback_id: message.feedbackId,
+        reason: reason,
+        details: String(details || '').slice(0, 800),
+        question: String(question).slice(0, 2000),
+        answer_excerpt: String(message.content).slice(0, 2500),
+        model: message.model || 'gemini-3.1-flash-lite'
+      })
+    });
+    let result = null;
+    try { result = await response.json(); } catch (e) { /* response may be empty */ }
+    if (!response.ok || !result || result.stored !== true) {
+      throw new Error((result && result.error) || 'سرور بازخورد را ذخیره نکرد.');
+    }
+    toast('success', 'بازخورد شما برای بهبود کیفیت پاسخ‌ها ذخیره شد.');
+    return true;
+  } catch (error) {
+    toast('error', (error && error.message) || 'ارسال بازخورد ناموفق بود. دوباره تلاش کنید.');
+    return false;
+  }
 }
 
 let pendingFeedbackMessage = null;
@@ -503,7 +557,7 @@ function openFeedbackDialog(msg) {
   if (typeof feedbackDialog.showModal === 'function') feedbackDialog.showModal();
   else {
     const reason = window.prompt('دلیل نپسندیدن پاسخ را بنویسید:');
-    if (reason && reason.trim()) setFeedback(msg, 'down', reason.trim());
+    if (reason && reason.trim()) setFeedback(msg, 'down', 'other', reason.trim());
     pendingFeedbackMessage = null;
   }
 }
@@ -516,10 +570,10 @@ if (feedbackForm) {
     if (!selected) return;
     const details = feedbackForm.querySelector('#feedback-details');
     pendingFeedbackMessage.feedbackDetails = details ? details.value.trim() : '';
-    setFeedback(pendingFeedbackMessage, 'down', selected.value);
+    setFeedback(pendingFeedbackMessage, 'down', selected.value, pendingFeedbackMessage.feedbackDetails);
     pendingFeedbackMessage = null;
     feedbackDialog.close();
-    toast('success', 'دلیل نپسندیدن در همین گفت‌وگو ثبت شد. سپاس از اطلاع‌رسانی شما.');
+
   });
 }
 
@@ -675,6 +729,7 @@ async function runAssistantTurn(assistantMsg, question, historyBase) {
 
     assistantMsg.status = 'complete';
     assistantMsg.content = data.answer;
+    assistantMsg.model = data.model || "gemini-3.1-flash-lite";
     assistantMsg.refs = normalizeRefs(data.references);
     assistantMsg.qtype = mapQuestionType(data.question_type);
     assistantMsg.followups = normalizeFollowups(data.follow_up_questions);
