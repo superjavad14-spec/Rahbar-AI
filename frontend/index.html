@@ -7,6 +7,7 @@
   <meta name="application-name" content="Rahbar AI">
   <meta name="theme-color" content="#f6f7f5" id="meta-theme-color">
   <meta name="color-scheme" content="light dark">
+  <script src="https://developer.eitaa.com/eitaa-web-app.js"></script>
   <title>رهبر AI | دستیار پژوهشی</title>
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -28,6 +29,7 @@
   </script>
 
   <link rel="stylesheet" href="./assets/css/style.css">
+  <link rel="stylesheet" href="./assets/css/auth.css">
 </head>
 
 <body>
@@ -55,6 +57,12 @@
             </svg>
           </button>
           <span class="badge-version">نسخه آزمایشی</span>
+          <button class="account-trigger" id="account-trigger" type="button" aria-label="حساب کاربری" title="حساب کاربری" aria-haspopup="dialog">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="8" r="3.5"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/>
+            </svg>
+            <span>حساب</span>
+          </button>
           <button class="icon-btn" id="theme-toggle" type="button" aria-label="تغییر حالت روشن و تاریک" title="تغییر تم روشن/تاریک">
             <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2.5 12h2M19.5 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>
@@ -151,7 +159,7 @@
           </div>
 
           <p class="privacy-note">
-            بدون حساب کاربری و بدون ذخیره تاریخچه گفتگو؛ هر گفت‌وگو با بارگذاری مجدد صفحه از نو آغاز می‌شود.
+            ورود به حساب ایتا اختیاری است؛ اطلاعات حساب برای شناسایی کاربر نگهداری می‌شود، اما تاریخچه گفت‌وگو در این نسخه ذخیره نمی‌شود.
           </p>
         </div>
       </section>
@@ -193,6 +201,54 @@
 
   </div>
 
+
+  <dialog class="account-dialog" id="account-dialog" aria-labelledby="account-title">
+    <section class="account-panel">
+      <header class="account-panel-head">
+        <div>
+          <h2 id="account-title">حساب کاربری</h2>
+          <p>ورود امن با حساب پیام‌رسان ایتا</p>
+        </div>
+        <button class="account-close" id="account-close" type="button" aria-label="بستن پنجره">×</button>
+      </header>
+
+      <div class="account-login-view" id="account-login-view">
+        <div class="account-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3.2 19 6v5.1c0 4.5-2.8 7.9-7 9.7-4.2-1.8-7-5.2-7-9.7V6z"/>
+            <path d="m8.8 12 2.1 2.1 4.4-4.6"/>
+          </svg>
+        </div>
+        <h3>به حساب خود وارد شوید</h3>
+        <p class="account-explain">ابتدا هویت شما از داده امضاشده ایتا بررسی می‌شود. در صورت در دسترس نبودن این روش، می‌توانید با رضایت خود شماره تلفن را از طریق پنجره رسمی ایتا به اشتراک بگذارید.</p>
+        <button class="account-primary" id="account-login-primary" type="button">
+          <span class="account-button-spinner" aria-hidden="true"></span>
+          <span>ورود با حساب ایتا</span>
+        </button>
+        <div class="account-fallback" id="account-fallback" hidden>
+          <div class="account-fallback-divider"><span>روش جایگزین</span></div>
+          <p>در روش جایگزین، ایتا برای اشتراک شماره از شما اجازه می‌گیرد. شماره فقط پس از اعتبارسنجی امضای ایتا ثبت می‌شود.</p>
+          <button class="account-secondary" id="account-login-contact" type="button">اشتراک شماره و ورود</button>
+        </div>
+        <p class="account-status" id="account-status" role="status" aria-live="polite">این ورود برای استفاده در محیط برنامک ایتا طراحی شده است.</p>
+        <p class="account-privacy">شناسه ایتا و نام نمایشی برای ساخت حساب ذخیره می‌شود. شماره تلفن فقط با تأیید شما و از مسیر جایگزین ثبت خواهد شد. تاریخچه گفت‌وگو در این نسخه ذخیره نمی‌شود.</p>
+      </div>
+
+      <div class="account-profile-view" id="account-profile-view" hidden>
+        <div class="account-profile-avatar" aria-hidden="true" id="account-avatar">ر</div>
+        <h3 id="account-profile-name">کاربر ایتا</h3>
+        <p class="account-profile-caption">حساب شما با موفقیت به رهبر AI متصل است.</p>
+        <dl class="account-profile-details">
+          <div><dt>شناسه ایتا</dt><dd id="account-profile-id">—</dd></div>
+          <div id="account-phone-row" hidden><dt>شماره تأییدشده</dt><dd id="account-profile-phone">—</dd></div>
+          <div><dt>روش ورود</dt><dd id="account-profile-method">—</dd></div>
+        </dl>
+        <button class="account-logout" id="account-logout" type="button">خروج از حساب</button>
+        <p class="account-status" id="account-profile-status" role="status" aria-live="polite"></p>
+      </div>
+    </section>
+  </dialog>
+
   <dialog class="feedback-dialog" id="feedback-dialog" aria-labelledby="feedback-title">
     <form id="feedback-form" class="feedback-form">
       <div class="feedback-handle" aria-hidden="true"></div>
@@ -225,5 +281,6 @@
   <script defer src="./assets/vendor/purify.min.js"></script>
   <script defer src="./assets/js/toast.js"></script>
   <script defer src="./assets/js/app.js"></script>
+  <script defer src="./assets/js/eitaa-auth.js"></script>
 </body>
 </html>
