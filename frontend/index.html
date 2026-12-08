@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="description" content="رهبر AI — دستیار پژوهشی فارسی برای گفت‌وگو بر پایه پیام‌ها، اسناد و نمودارهای پژوهشی، با پاسخ مستند به منابع.">
-  <meta name="application-name" content="Rahbar AI">
+  <meta name="description" content="دانش‌پژوه؛ سامانه‌ای برای دسترسی به دستیارهای پژوهشی و گفت‌وگو بر پایه منابع گردآوری‌شده.">
+  <meta name="application-name" content="دانش‌پژوه">
   <meta name="theme-color" content="#f6f7f5" id="meta-theme-color">
   <meta name="color-scheme" content="light dark">
   <script src="https://developer.eitaa.com/eitaa-web-app.js"></script>
-  <title>رهبر AI | دستیار پژوهشی</title>
+  <title>دانش‌پژوه | دستیارهای پژوهشی</title>
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -36,13 +36,13 @@
   <div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
   <a class="skip-link" href="#app-body">رفتن به محتوای اصلی</a>
 
-  <div class="app-shell" id="app-shell">
+  <div class="app-shell" id="app-shell" data-view="home">
 
     <!-- ═══════════════ نوار بالا ═══════════════ -->
     <header class="topbar" id="topbar">
       <div class="topbar-inner">
-        <a class="brand" href="./index.html" aria-label="رهبر AI، صفحه اصلی">
-          <span class="brand-text"><span class="brand-name">رهبر AI</span></span>
+        <a class="brand" id="brand-home" href="./index.html" aria-label="دانش‌پژوه، بازگشت به صفحه اصلی">
+          <span class="brand-text"><span class="brand-name">دانش‌پژوه</span></span>
         </a>
 
         <div class="topbar-actions">
@@ -78,8 +78,100 @@
     <!-- ═══════════════ بدنه ═══════════════ -->
     <main class="app-body" id="app-body" tabindex="-1">
 
-      <!-- ─── نمای آغازین ─── -->
-      <section class="start-view" id="start-view" aria-labelledby="start-title">
+      <!-- ─── صفحه اصلی سامانه و انتخاب دستیار ─── -->
+      <section class="home-view" id="home-view" aria-labelledby="home-title">
+        <div class="home-inner">
+          <div class="home-intro">
+            <div class="home-mark" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 2.6l1.7 6.4 6.4 1.7-6.4 1.7-1.7 6.4-1.7-6.4-6.4-1.7 6.4-1.7z" fill="currentColor" stroke="none"/>
+                <path d="M7.2 19.2h9.6"/>
+              </svg>
+            </div>
+            <p class="home-eyebrow">سامانه دستیارهای پژوهشی</p>
+            <h1 class="home-title" id="home-title">دانش‌پژوه</h1>
+            <p class="home-welcome">به دانش‌پژوه خوش آمدید. دستیار پژوهشی موردنظر خود را انتخاب کنید و گفت‌وگو را آغاز کنید.</p>
+          </div>
+
+          <section class="home-assistants" aria-labelledby="assistants-title">
+            <div class="home-section-heading">
+              <h2 id="assistants-title">دستیارهای پژوهشی</h2>
+              <span>یک دستیار را انتخاب کنید</span>
+            </div>
+
+            <div class="assistant-list" id="assistant-list">
+              <article class="assistant-card is-active">
+                <div class="assistant-card-main">
+                  <span class="assistant-card-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21z"/>
+                      <path d="M4 5.5v13A2.5 2.5 0 0 1 6.5 16H20M8 7h8M8 10.5h8"/>
+                    </svg>
+                  </span>
+                  <div class="assistant-card-copy">
+                    <h3>خط فکری رهبر انقلاب</h3>
+                    <span class="assistant-status is-ready"><i aria-hidden="true"></i>فعال</span>
+                  </div>
+                </div>
+                <button class="assistant-enter" id="enter-leader-assistant" type="button">
+                  <span>ورود به دستیار</span>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+                </button>
+              </article>
+
+              <article class="assistant-card is-upcoming">
+                <div class="assistant-card-main">
+                  <span class="assistant-card-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M12 3v18M5 7h14M7 7l-4 8h8zM17 7l-4 8h8z"/>
+                    </svg>
+                  </span>
+                  <div class="assistant-card-copy">
+                    <h3>خط فکری رهبر شهید</h3>
+                    <span class="assistant-status is-soon">به‌زودی</span>
+                  </div>
+                </div>
+                <button class="assistant-enter is-disabled" type="button" disabled>به‌زودی فعال می‌شود</button>
+              </article>
+
+              <article class="assistant-card is-upcoming">
+                <div class="assistant-card-main">
+                  <span class="assistant-card-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21z"/>
+                      <path d="M8 7h8M8 10.5h6M8 14h8"/>
+                    </svg>
+                  </span>
+                  <div class="assistant-card-copy">
+                    <h3>خط فکری امام خمینی</h3>
+                    <span class="assistant-status is-soon">به‌زودی</span>
+                  </div>
+                </div>
+                <button class="assistant-enter is-disabled" type="button" disabled>به‌زودی فعال می‌شود</button>
+              </article>
+
+              <article class="assistant-card is-upcoming">
+                <div class="assistant-card-main">
+                  <span class="assistant-card-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M12 3 4 7v5c0 4.5 3.2 7.6 8 9 4.8-1.4 8-4.5 8-9V7z"/>
+                      <path d="M8.5 12h7M12 8.5v7"/>
+                    </svg>
+                  </span>
+                  <div class="assistant-card-copy">
+                    <h3>نهج‌البلاغه</h3>
+                    <span class="assistant-status is-soon">به‌زودی</span>
+                  </div>
+                </div>
+                <button class="assistant-enter is-disabled" type="button" disabled>به‌زودی فعال می‌شود</button>
+              </article>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <!-- ─── نمای آغازین دستیار فعال ─── -->
+      <section class="start-view" id="start-view" hidden aria-labelledby="start-title">
         <div class="start-inner">
 
           <div class="hero">
@@ -89,7 +181,7 @@
                 <path d="M7.2 16.6h9.6"/>
               </svg>
             </div>
-            <h1 class="hero-title" id="start-title">رهبر AI</h1>
+            <h1 class="hero-title" id="start-title">خط فکری رهبر انقلاب</h1>
             <p class="hero-mission">دستیار پژوهشی فارسی برای گفت‌وگو بر پایه منابع گردآوری‌شده؛ پاسخ‌ها مستند به همان اسناد ارائه می‌شوند.</p>
 
             <!-- کادر اصلی پرسش (فرم از اینجا به پایین صفحه منتقل می‌شود) -->
@@ -237,7 +329,7 @@
       <div class="account-profile-view" id="account-profile-view" hidden>
         <div class="account-profile-avatar" aria-hidden="true" id="account-avatar">ر</div>
         <h3 id="account-profile-name">کاربر ایتا</h3>
-        <p class="account-profile-caption">حساب شما با موفقیت به رهبر AI متصل است.</p>
+        <p class="account-profile-caption">حساب شما با موفقیت به دانش‌پژوه متصل است.</p>
         <dl class="account-profile-details">
           <div><dt>شناسه ایتا</dt><dd id="account-profile-id">—</dd></div>
           <div id="account-phone-row" hidden><dt>شماره تأییدشده</dt><dd id="account-profile-phone">—</dd></div>
