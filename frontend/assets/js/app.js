@@ -18,7 +18,7 @@ const CONFIG = {
   ENDPOINT_CHAT: '/api/chat',
   ENDPOINT_HEALTH: '/health',
   HISTORY_LIMIT: 12,          // حداکثر پیام‌های پیشین ارسالی برای زمینه
-  REQUEST_TIMEOUT_MS: 120000, // مهلت درخواست؛ قابل تنظیم بر اساس محدودیت Worker
+  REQUEST_TIMEOUT_MS: 90000, // هم‌تراز با مهلت‌های مستقل Worker و جلوگیری از انتظار بی‌پایان
   HEALTH_TIMEOUT_MS: 9000,
   WAITING_INTERVAL_MS: 3000,  // چرخش جمله‌های انتظار
   MAX_INPUT_HEIGHT: 168,
