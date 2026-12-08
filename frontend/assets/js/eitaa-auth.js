@@ -216,9 +216,23 @@
   });
   primaryButton.addEventListener('click', loginPrimary);
   contactButton.addEventListener('click', loginWithContact);
-  $('account-logout').addEventListener('click', function () {
-    clearSession();
-    setStatus(statusLine, 'از حساب خارج شدید. برای ورود دوباره، روش اصلی ایتا را انتخاب کنید.', 'info');
+  $('account-logout').addEventListener('click', async function () {
+    if (busy) return;
+    var button = this;
+    var session = readSession();
+    button.disabled = true;
+    try {
+      if (session && session.token) {
+        await apiRequest('/api/auth/logout', {}, session.token);
+      }
+      clearSession();
+      setStatus(statusLine, 'از حساب خارج شدید. نشست در سرور نیز بسته شد.', 'success');
+    } catch (error) {
+      clearSession();
+      setStatus(statusLine, 'توکن از این مرورگر پاک شد، اما لغو نشست در سرور تأیید نشد. در این حالت نشست ممکن است تا پایان اعتبار باقی بماند.', 'error');
+    } finally {
+      button.disabled = false;
+    }
   });
 
   var webApp = eitaaWebApp();
