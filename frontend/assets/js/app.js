@@ -94,6 +94,9 @@ const state = {
 /* ── ارجاع‌های DOM ─────────────────────────────────────────────── */
 const dom = {
   shell: $('app-shell'),
+  homeView: $('home-view'),
+  brandHome: $('brand-home'),
+  enterLeaderAssistant: $('enter-leader-assistant'),
   body: document.body,
   appBody: $('app-body'),
   startView: $('start-view'),
@@ -1152,6 +1155,35 @@ async function checkHealth(manual) {
 }
 
 /* ════════════════════════════════════════════════════════════════
+   جابه‌جایی میان صفحه اصلی دانش‌پژوه و دستیار فعال
+   گفتگو و وضعیت جاری در حافظه حفظ می‌شود؛ هیچ مسیر API تغییر نمی‌کند.
+   ════════════════════════════════════════════════════════════════ */
+function showHomeView() {
+  dom.shell.dataset.view = 'home';
+  dom.homeView.hidden = false;
+  dom.startView.hidden = true;
+  dom.chatView.hidden = true;
+  dom.appBody.scrollTo({ top: 0, behavior: 'auto' });
+}
+
+function showAssistantView() {
+  dom.shell.dataset.view = 'assistant';
+  dom.homeView.hidden = true;
+  if (state.messages.length) {
+    dom.startView.hidden = true;
+    dom.chatView.hidden = false;
+    attachComposer('dock');
+    dom.dock.classList.remove('is-empty');
+  } else {
+    dom.startView.hidden = false;
+    dom.chatView.hidden = true;
+    attachComposer('start');
+    dom.dock.classList.add('is-empty');
+  }
+  dom.appBody.scrollTo({ top: 0, behavior: 'auto' });
+}
+
+/* ════════════════════════════════════════════════════════════════
    آغاز گفت‌وگوی تازه — تاریخچه فقط در حافظه نشست است
    ════════════════════════════════════════════════════════════════ */
 function startNewChat() {
@@ -1179,6 +1211,12 @@ function startNewChat() {
   dom.appBody.scrollTo({ top: 0, behavior: 'auto' });
   dom.input.focus({ preventScroll: true });
 }
+
+dom.brandHome && dom.brandHome.addEventListener('click', (event) => {
+  event.preventDefault();
+  showHomeView();
+});
+dom.enterLeaderAssistant && dom.enterLeaderAssistant.addEventListener('click', showAssistantView);
 
 dom.healthBtn && dom.healthBtn.addEventListener('click', () => checkHealth(true));
 dom.newChatBtn && dom.newChatBtn.addEventListener('click', startNewChat);
