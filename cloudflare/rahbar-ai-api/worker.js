@@ -472,7 +472,7 @@ if(u.pathname==="/api/auth/contact"&&request.method==="POST")return handleEitaaA
 if(u.pathname==="/api/auth/me"&&request.method==="GET")return handleEitaaMe(request,env);
 if(u.pathname==="/api/auth/logout"&&request.method==="POST")return handleEitaaLogout(request,env);
 
-if(u.pathname==="/health/leader-martyr"&&request.method==="GET"){try{var liveDocs=await getKhameneiDocs("عدالت");return reply({ok:true,assistant:"leader-martyr",source_domain:"khamenei.ir",live_pages:liveDocs.length,cache_ttl_seconds:300,search_mode:"official-domain-only"});}catch(e){return reply({ok:false,assistant:"leader-martyr",source_domain:"khamenei.ir",error:"دسترسی به آرشیو رسمی ممکن نشد."},503);}}
+if(u.pathname==="/health/leader-martyr"&&request.method==="GET"){try{var liveDocs=await getKhameneiDocs("عدالت");return reply({ok:true,assistant:"leader-martyr",source_domain:"khamenei.ir",live_pages:liveDocs.length,cache_ttl_seconds:300,search_mode:"official-domain-only"});}catch(e){return reply({ok:false,assistant:"leader-martyr",source_domain:"khamenei.ir",error:"دسترسی به آرشیو رسمی ممکن نشد.",detail:String(e).slice(0,180)},503);}}
 if(u.pathname==="/health"&&request.method==="GET"){try{var ds=await getDocs();return reply({ok:true,service:"rahbar-ai-api",status:"chat-ready",source_files:new Set(ds.map(function(x){return x.title;})).size,source_chunks:ds.length,retrieval:"hybrid-keyword-synonym-fuzzy",evidence_validation:true,model:MODEL});}catch(e){return reply({ok:false,service:"rahbar-ai-api",status:"sources-unavailable",detail:String(e).slice(0,180)},503);}}
 if(u.pathname==="/api/feedback"&&request.method==="POST")return handleFeedback(request,env);
 if(u.pathname!=="/api/chat"||request.method!=="POST")return reply({error:"Not found"},404);
