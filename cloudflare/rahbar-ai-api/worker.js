@@ -196,7 +196,6 @@ const MARTYR_RULES = [
 const MARTYR_CACHE_TTL = 5 * 60 * 1000;
 const MARTYR_CACHE_MAX = 32;
 const martyrSearchCache = new Map();
-let martyrLastDebug = {};
 let martyrSiteCookieHeader = "";
 
 function officialKhameneiUrl(value) {
@@ -340,7 +339,6 @@ async function fetchOfficialKhameneiPage(initialUrl) {
       current = next;
       continue;
     }
-    martyrLastDebug.page_statuses = (martyrLastDebug.page_statuses || []).concat([r.status]);
     if (!r.ok) return null;
     const finalUrl = officialKhameneiUrl(r.url || current);
     if (!finalUrl) return null;
@@ -360,7 +358,6 @@ async function fetchOfficialKhameneiPage(initialUrl) {
 async function getKhameneiDocs(question) {
   const key = norm(question).slice(0, 240);
   const cached = martyrSearchCache.get(key);
-  martyrLastDebug = { phase:"lookup", query:key, cache_hit:!!(cached && Date.now() - cached.at < MARTYR_CACHE_TTL) };
   if (cached && Date.now() - cached.at < MARTYR_CACHE_TTL) return cached.docs;
   const urls = await discoverKhameneiUrls(question);
   if (!urls.length) {
@@ -374,8 +371,6 @@ async function getKhameneiDocs(question) {
     });
   }));
   const docs = pages.filter(Boolean);
-  martyrLastDebug.page_attempt_count = urls.length;
-  martyrLastDebug.page_success_count = docs.length;
   if (martyrSearchCache.size >= MARTYR_CACHE_MAX) martyrSearchCache.delete(martyrSearchCache.keys().next().value);
   martyrSearchCache.set(key, { at: Date.now(), docs: docs });
   return docs;
@@ -505,7 +500,7 @@ if(u.pathname==="/api/auth/contact"&&request.method==="POST")return handleEitaaA
 if(u.pathname==="/api/auth/me"&&request.method==="GET")return handleEitaaMe(request,env);
 if(u.pathname==="/api/auth/logout"&&request.method==="POST")return handleEitaaLogout(request,env);
 
-if(u.pathname==="/health/leader-martyr"&&request.method==="GET"){try{var healthQ="عدالت اجتماعی و آزادی";martyrSearchCache.delete(norm(healthQ).slice(0,240));var liveDocs=await getKhameneiDocs(healthQ);return reply({ok:true,assistant:"leader-martyr",source_domain:"khamenei.ir",live_pages:liveDocs.length,cache_ttl_seconds:300,search_mode:"official-domain-only",debug:martyrLastDebug});}catch(e){return reply({ok:false,assistant:"leader-martyr",source_domain:"khamenei.ir",error:"دسترسی به آرشیو رسمی ممکن نشد.",detail:String(e).slice(0,180)},503);}}
+if(u.pathname==="/health/leader-martyr"&&request.method==="GET"){try{var liveDocs=await getKhameneiDocs("عدالت اجتماعی و آزادی");return reply({ok:true,assistant:"leader-martyr",source_domain:"khamenei.ir",live_pages:liveDocs.length,cache_ttl_seconds:300,search_mode:"official-primary-documents"});}catch(e){return reply({ok:false,assistant:"leader-martyr",source_domain:"khamenei.ir",error:"دسترسی به آرشیو رسمی ممکن نشد."},503);}}
 if(u.pathname==="/health"&&request.method==="GET"){try{var ds=await getDocs();return reply({ok:true,service:"rahbar-ai-api",status:"chat-ready",source_files:new Set(ds.map(function(x){return x.title;})).size,source_chunks:ds.length,retrieval:"hybrid-keyword-synonym-fuzzy",evidence_validation:true,model:MODEL});}catch(e){return reply({ok:false,service:"rahbar-ai-api",status:"sources-unavailable",detail:String(e).slice(0,180)},503);}}
 if(u.pathname==="/api/feedback"&&request.method==="POST")return handleFeedback(request,env);
 if(u.pathname!=="/api/chat"||request.method!=="POST")return reply({error:"Not found"},404);
