@@ -243,10 +243,12 @@ function extractOfficialSearchUrls(html, baseUrl) {
 async function discoverKhameneiUrls(question) {
   const value = String(question || "").slice(0, 400).trim()
     .replace(/\s/ig, "+").replace(/\//ig, "").replace(/\+\+/ig, "+");
-  if (value.length < 2) return [];
+  martyrLastDebug = { phase:"discover-start", value:value };
+  if (value.length < 2) { martyrLastDebug.phase="query-too-short"; return []; }
   const path = "/search/" + encodeURI(value) + "/service=all,type=all,date=all,mode=compound,sort=relation,page=1";
   const searchUrl = officialKhameneiUrl("https://farsi.khamenei.ir" + path);
-  if (!searchUrl) return [];
+  martyrLastDebug = { phase:"search-url", path:path, search_url:searchUrl };
+  if (!searchUrl) { martyrLastDebug.phase="invalid-search-url"; return []; }
   let current = searchUrl;
   for (let hop = 0; hop < 4; hop++) {
     const r = await fetch(current, {
@@ -254,11 +256,12 @@ async function discoverKhameneiUrls(question) {
       redirect: "manual",
       signal: AbortSignal.timeout(9000)
     });
+    martyrLastDebug = { phase:"search-response", status:r.status, response_url:r.url || current, location:r.headers.get("location") || "" };
     if (r.status >= 300 && r.status < 400) {
       const location = r.headers.get("location");
-      if (!location) return [];
+      if (!location) { martyrLastDebug.phase="redirect-without-location"; return []; }
       current = officialKhameneiUrl(new URL(location, current).href);
-      if (!current) return [];
+      if (!current) { martyrLastDebug.phase="redirect-outside-allowlist"; return []; }
       continue;
     }
     if (!r.ok) throw Error("official_search_http_" + r.status);
