@@ -196,6 +196,7 @@ const MARTYR_RULES = [
 const MARTYR_CACHE_TTL = 5 * 60 * 1000;
 const MARTYR_CACHE_MAX = 32;
 const martyrSearchCache = new Map();
+let martyrLastDebug = {};
 
 function officialKhameneiUrl(value) {
   try {
@@ -249,7 +250,7 @@ async function discoverKhameneiUrls(question) {
   let current = searchUrl;
   for (let hop = 0; hop < 4; hop++) {
     const r = await fetch(current, {
-      headers: { "Accept": "text/html,application/xhtml+xml", "User-Agent": "Mozilla/5.0 (compatible; RahbarAIResearch/1.0)" },
+      headers: { "Accept": "text/html,application/xhtml+xml", "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.0.0 Safari/537.36" },
       redirect: "manual",
       signal: AbortSignal.timeout(9000)
     });
@@ -263,10 +264,18 @@ async function discoverKhameneiUrls(question) {
     if (!r.ok) throw Error("official_search_http_" + r.status);
     if (!officialKhameneiUrl(r.url || current)) throw Error("official_search_redirect_blocked");
     const html = await r.text();
-    return extractOfficialSearchUrls(html, current).filter(function (url) {
+    const candidates = extractOfficialSearchUrls(html, current).filter(function (url) {
       const path = new URL(url).pathname;
       return /\/(?:speech-content|news-content|message-content|letter-content|print-content|page|others-report|article-content)(?:\/|$)/i.test(path);
     }).slice(0, 12);
+    martyrLastDebug = {
+      search_status: r.status,
+      search_html_length: html.length,
+      search_title: ((html.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1] || "").slice(0, 120),
+      candidate_count: candidates.length,
+      search_url: current
+    };
+    return candidates;
   }
   return [];
 }
@@ -293,7 +302,7 @@ async function fetchOfficialKhameneiPage(initialUrl) {
   if (!current) return null;
   for (let hop = 0; hop < 4; hop++) {
     const r = await fetch(current, {
-      headers: { "Accept": "text/html,application/xhtml+xml", "User-Agent": "Mozilla/5.0 (compatible; RahbarAIResearch/1.0)" },
+      headers: { "Accept": "text/html,application/xhtml+xml", "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.0.0 Safari/537.36" },
       redirect: "manual",
       signal: AbortSignal.timeout(8000)
     });
@@ -343,6 +352,8 @@ async function getKhameneiDocs(question) {
     });
   }));
   const docs = pages.filter(Boolean);
+  martyrLastDebug.page_attempt_count = urls.length;
+  martyrLastDebug.page_success_count = docs.length;
   if (martyrSearchCache.size >= MARTYR_CACHE_MAX) martyrSearchCache.delete(martyrSearchCache.keys().next().value);
   martyrSearchCache.set(key, { at: Date.now(), docs: docs });
   return docs;
@@ -472,7 +483,7 @@ if(u.pathname==="/api/auth/contact"&&request.method==="POST")return handleEitaaA
 if(u.pathname==="/api/auth/me"&&request.method==="GET")return handleEitaaMe(request,env);
 if(u.pathname==="/api/auth/logout"&&request.method==="POST")return handleEitaaLogout(request,env);
 
-if(u.pathname==="/health/leader-martyr"&&request.method==="GET"){try{var liveDocs=await getKhameneiDocs("عدالت");return reply({ok:true,assistant:"leader-martyr",source_domain:"khamenei.ir",live_pages:liveDocs.length,cache_ttl_seconds:300,search_mode:"official-domain-only"});}catch(e){return reply({ok:false,assistant:"leader-martyr",source_domain:"khamenei.ir",error:"دسترسی به آرشیو رسمی ممکن نشد.",detail:String(e).slice(0,180)},503);}}
+if(u.pathname==="/health/leader-martyr"&&request.method==="GET"){try{var liveDocs=await getKhameneiDocs("عدالت");return reply({ok:true,assistant:"leader-martyr",source_domain:"khamenei.ir",live_pages:liveDocs.length,cache_ttl_seconds:300,search_mode:"official-domain-only",debug:martyrLastDebug});}catch(e){return reply({ok:false,assistant:"leader-martyr",source_domain:"khamenei.ir",error:"دسترسی به آرشیو رسمی ممکن نشد.",detail:String(e).slice(0,180)},503);}}
 if(u.pathname==="/health"&&request.method==="GET"){try{var ds=await getDocs();return reply({ok:true,service:"rahbar-ai-api",status:"chat-ready",source_files:new Set(ds.map(function(x){return x.title;})).size,source_chunks:ds.length,retrieval:"hybrid-keyword-synonym-fuzzy",evidence_validation:true,model:MODEL});}catch(e){return reply({ok:false,service:"rahbar-ai-api",status:"sources-unavailable",detail:String(e).slice(0,180)},503);}}
 if(u.pathname==="/api/feedback"&&request.method==="POST")return handleFeedback(request,env);
 if(u.pathname!=="/api/chat"||request.method!=="POST")return reply({error:"Not found"},404);
