@@ -30,6 +30,7 @@ jobs:
         uses: actions/configure-pages@v5
         with:
           enablement: true
+      # Unique per run attempt so a retry cannot leave duplicate Pages artifacts.
       - name: Upload site artifact
         uses: actions/upload-pages-artifact@v3
         with:
