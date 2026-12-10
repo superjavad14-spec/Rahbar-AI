@@ -225,7 +225,7 @@ function decodeHtmlEntities(value) {
     .replace(/&#x([0-9a-f]+);/gi, function (_, n) { return String.fromCodePoint(Math.min(0x10ffff, parseInt(n, 16) || 32)); });
 }
 
-function extractOfficialSearchUrls(html) {
+function extractOfficialSearchUrls(html, baseUrl) {
   const found = [];
   const re = /<a\b[^>]*href\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s>]+))[^>]*>/gi;
   let m;
@@ -241,7 +241,7 @@ function extractOfficialSearchUrls(html) {
         href = u.searchParams.get("q") || u.searchParams.get("url") || "";
       }
     } catch (e) { continue; }
-    const safe = officialKhameneiUrl(href);
+    const safe = officialKhameneiUrl(new URL(href, baseUrl || "https://farsi.khamenei.ir/").href);
     if (safe && !found.includes(safe)) found.push(safe);
     if (found.length >= 12) break;
   }
@@ -268,7 +268,7 @@ async function discoverKhameneiUrls(question) {
     if (!r.ok) throw Error("official_search_http_" + r.status);
     if (!officialKhameneiUrl(r.url || current)) throw Error("official_search_redirect_blocked");
     const html = await r.text();
-    return extractOfficialSearchUrls(html).filter(function (url) {
+    return extractOfficialSearchUrls(html, current).filter(function (url) {
       const path = new URL(url).pathname;
       return /\/(?:speech-content|news-content|message-content|letter-content|print-content|page|others-report|article-content)(?:\/|$)/i.test(path);
     }).slice(0, 12);
