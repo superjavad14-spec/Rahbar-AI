@@ -80,6 +80,7 @@ const ICONS = {
    وضعیت برنامه (فقط در حافظه؛ ذخیره گفتگو در مرورگر ممنوع است)
    ════════════════════════════════════════════════════════════════ */
 const state = {
+  activeAssistant: 'leader-current',
   messages: [],        // {role, content, status, refs, qtype, followups, feedback, error}
   busy: false,
   editingIndex: null,  // اندیس پیام کاربری که در حال ویرایش است
@@ -97,6 +98,9 @@ const dom = {
   homeView: $('home-view'),
   brandHome: $('brand-home'),
   enterLeaderAssistant: $('enter-leader-assistant'),
+  enterMartyrAssistant: $('enter-martyr-assistant'),
+  startTitle: $('start-title'),
+  heroMission: $('hero-mission'),
   body: document.body,
   appBody: $('app-body'),
   startView: $('start-view'),
@@ -271,7 +275,7 @@ function buildAssistantMessage(msg) {
   const head = el('div', 'msg-head');
   head.innerHTML =
     '<span class="msg-avatar" aria-hidden="true">' + ICONS.star.replace('stroke-width="1.7"', 'stroke-width="1.9"') + '</span>' +
-    '<span class="msg-name">دستیار پژوهشی</span>';
+    '<span class="msg-name">' + (state.activeAssistant === 'leader-martyr' ? 'دستیار خط فکری رهبر شهید' : 'دستیار پژوهشی') + '</span>';
 
   if (msg.qtype) {
     const chip = el('span', 'chip-qtype');
@@ -644,7 +648,7 @@ async function requestChat(message, history, signal) {
     res = await fetch(CONFIG.API_BASE + CONFIG.ENDPOINT_CHAT, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ message: message, history: history }),
+      body: JSON.stringify({ message: message, history: history, assistant: state.activeAssistant }),
       signal: signal,
     });
   } catch (err) {
@@ -1166,7 +1170,27 @@ function showHomeView() {
   dom.appBody.scrollTo({ top: 0, behavior: 'auto' });
 }
 
-function showAssistantView() {
+function showAssistantView(assistantId) {
+  const nextAssistant = assistantId === 'leader-martyr' ? 'leader-martyr' : 'leader-current';
+  if (state.activeAssistant !== nextAssistant) {
+    state.activeAssistant = nextAssistant;
+    state.messages = [];
+    dom.messages.innerHTML = '';
+    state.editingIndex = null;
+    dom.editBanner.hidden = true;
+    dom.input.value = '';
+  }
+  const isMartyr = state.activeAssistant === 'leader-martyr';
+  if (dom.startTitle) dom.startTitle.textContent = isMartyr ? 'خط فکری رهبر شهید' : 'خط فکری رهبر انقلاب';
+  if (dom.heroMission) dom.heroMission.textContent = isMartyr
+    ? 'دستیار پژوهشی مستقل با جست‌وجوی زنده در آرشیو رسمی khamenei.ir؛ پاسخ‌ها فقط بر پایه صفحات رسمی و قابل بررسی ارائه می‌شوند.'
+    : 'دستیار پژوهشی فارسی برای گفت‌وگو بر پایه منابع گردآوری‌شده؛ پاسخ‌ها مستند به همان اسناد ارائه می‌شوند.';
+  if (dom.readyGrid) {
+    const prompts = isMartyr
+      ? ['مبانی فکری ایشان درباره عدالت چیست؟','دیدگاه ایشان درباره استقلال کشور چه بود؟','مهم‌ترین محورهای بیانیه گام دوم چیست؟','دیدگاه ایشان درباره علم و پیشرفت چه بود؟','رابطه مردم‌سالاری و اسلام در اندیشه ایشان چیست؟']
+      : ['دیدگاه رهبر درباره وفاق ملی چیست؟','نظر رهبر درباره اقتصاد و تولید چیست؟','آخرین پیام درباره دانش‌آموزان چیست؟','مفهوم عدالت در اندیشه رهبر چیست؟','مهم‌ترین توصیه‌ها به مسئولان چیست؟'];
+    Array.from(dom.readyGrid.querySelectorAll('button')).forEach((button, i) => { if (prompts[i]) button.textContent = prompts[i]; });
+  }
   dom.shell.dataset.view = 'assistant';
   dom.homeView.hidden = true;
   if (state.messages.length) {
@@ -1180,6 +1204,7 @@ function showAssistantView() {
     attachComposer('start');
     dom.dock.classList.add('is-empty');
   }
+  if (window.location.search) window.history.replaceState({}, '', window.location.pathname);
   dom.appBody.scrollTo({ top: 0, behavior: 'auto' });
 }
 
@@ -1227,3 +1252,6 @@ dom.newChatBtn && dom.newChatBtn.addEventListener('click', startNewChat);
 attachComposer('start');
 autoGrowInput();
 checkHealth(false);
+if (new URLSearchParams(window.location.search).get('assistant') === 'leader-martyr') {
+  showAssistantView('leader-martyr');
+}
