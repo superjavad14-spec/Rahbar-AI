@@ -531,7 +531,7 @@ var isMartyr=b.assistant==="leader-martyr";
 var docs;
 if(isMartyr){docs=await getKhameneiDocs(q);}else{docs=await getDocs();}
 var matches=search(q,docs);
-var feedbackGuidance=await getFeedbackGuidance(env);
+var feedbackGuidance=isMartyr?"":await getFeedbackGuidance(env);
 if(!matches.length)return reply({answer:isMartyr?"در جست‌وجوی زنده منابع رسمی khamenei.ir صفحه‌ای با ارتباط کافی با این پرسش پیدا نشد. می‌توانید موضوع یا عبارت دقیق‌تری مطرح کنید.":"در منابع بارگذاری‌شده، سندی با ارتباط متنی کافی با این پرسش پیدا نشد. لطفاً پرسش را با واژه‌های دقیق‌تر یا نام موضوع مطرح کنید.",references:[],source:"",model:MODEL,retrieved_chunks:0,evidence_validated:false,question_type:qtype(q),follow_up_questions:[],assistant:isMartyr?"leader-martyr":"leader-current"});
 var selected=[],ctxLen=0;
 for(var i=0;i<matches.length;i++){var d=matches[i],block="شناسه: R"+(selected.length+1)+"\nعنوان: "+d.title+"\nنوع: "+d.type+(d.date?"\nتاریخ: "+String(d.date):"")+(d.url?"\nنشانی رسمی: "+d.url:"")+"\nمتن منبع:\n"+d.text.slice(0,6000);if(ctxLen+block.length>26000&&selected.length>=3)continue;selected.push(Object.assign({},d,{id:"R"+(selected.length+1),block:block}));ctxLen+=block.length+20;if(selected.length>=10)break;}
