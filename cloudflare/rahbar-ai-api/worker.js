@@ -186,7 +186,7 @@ function dateOf(s){var z=digits(s),m=z.match(/(13[0-9]{2}|14[0-9]{2})[/. -]?([01
 const MARTYR_RULES = [
   "این دستیار پژوهشی برای بررسی خط فکری، اندیشه‌ها و مواضع ثبت‌شده آیت‌الله سیدعلی خامنه‌ای است.",
   "برای هر ادعای factual فقط از متن صفحات رسمی بازیابی‌شده از دامنه khamenei.ir استفاده کن؛ دانش داخلی مدل، فایل Data/sources.json و منابع دیگر در این دستیار منبع محسوب نمی‌شوند.",
-  "صفحات موتور جست‌وجو فقط برای کشف نشانی صفحات رسمی استفاده می‌شوند؛ متن یا خلاصه موتور جست‌وجو هرگز منبع پاسخ نیست و نباید به مدل داده شود.",
+  "جست‌وجو فقط از موتور جست‌وجوی داخلی خود سایت رسمی khamenei.ir انجام می‌شود؛ هیچ موتور جست‌وجوی عمومی یا منبع بیرونی به‌کار نمی‌رود.",
   "اگر صفحه رسمی مرتبط پیدا نشد یا دریافت آن ممکن نبود، صریحاً بگو جست‌وجوی منبع رسمی نتیجه کافی نداشت؛ از دستیار دیگر یا دانش عمومی برای پر کردن خلأ استفاده نکن.",
   "زمان، مناسبت و بافت هر سخن را تا حدی که در صفحه رسمی مشخص است ذکر کن. سخنان دیگران را به ایشان نسبت نده و میان نقل صریح، تحلیل و استنباط تفاوت بگذار.",
   "در پرسش درباره وضعیت پس از زمان انتشار آخرین سند، موضع جدیدی جعل نکن؛ فقط حدود اطلاعات آرشیو را توضیح بده.",
@@ -249,33 +249,32 @@ function extractOfficialSearchUrls(html) {
 }
 
 async function discoverKhameneiUrls(question) {
-  const q = "site:farsi.khamenei.ir " + String(question || "").slice(0, 400);
-  const encoded = encodeURIComponent(q);
-  const providers = [
-    "https://html.duckduckgo.com/html/?q=" + encoded,
-    "https://www.google.com/search?hl=fa&num=10&q=" + encoded,
-    "https://www.bing.com/search?q=" + encoded
-  ];
-  for (const endpoint of providers) {
-    try {
-      const r = await fetch(endpoint, {
-        headers: {
-          "Accept": "text/html,application/xhtml+xml",
-          "User-Agent": "Mozilla/5.0 (compatible; RahbarAIResearch/1.0)"
-        },
-        redirect: "follow",
-        signal: AbortSignal.timeout(6500)
-      });
-      if (!r.ok) continue;
-      const candidates = extractOfficialSearchUrls(await r.text());
-      if (candidates.length) return candidates;
-    } catch (e) {
-      console.warn("official_search_provider_unavailable", String(e).slice(0, 100));
+  const searchUrl = officialKhameneiUrl("https://farsi.khamenei.ir/search-result?q=" + encodeURIComponent(String(question || "").slice(0, 400)));
+  if (!searchUrl) return [];
+  let current = searchUrl;
+  for (let hop = 0; hop < 4; hop++) {
+    const r = await fetch(current, {
+      headers: { "Accept": "text/html,application/xhtml+xml", "User-Agent": "Mozilla/5.0 (compatible; RahbarAIResearch/1.0)" },
+      redirect: "manual",
+      signal: AbortSignal.timeout(9000)
+    });
+    if (r.status >= 300 && r.status < 400) {
+      const location = r.headers.get("location");
+      if (!location) return [];
+      current = officialKhameneiUrl(new URL(location, current).href);
+      if (!current) return [];
+      continue;
     }
+    if (!r.ok) throw Error("official_search_http_" + r.status);
+    if (!officialKhameneiUrl(r.url || current)) throw Error("official_search_redirect_blocked");
+    const html = await r.text();
+    return extractOfficialSearchUrls(html).filter(function (url) {
+      const path = new URL(url).pathname;
+      return /\/(?:speech-content|news-content|message-content|letter-content|print-content|page|others-report|article-content)(?:\/|$)/i.test(path);
+    }).slice(0, 12);
   }
   return [];
 }
-
 function officialPageText(html) {
   let content = String(html || "");
   const titleMatch = content.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
