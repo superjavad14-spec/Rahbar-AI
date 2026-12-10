@@ -101,6 +101,7 @@ const dom = {
   enterMartyrAssistant: $('enter-martyr-assistant'),
   startTitle: $('start-title'),
   heroMission: $('hero-mission'),
+  readyGrid: $('ready-grid'),
   body: document.body,
   appBody: $('app-body'),
   startView: $('start-view'),
@@ -783,11 +784,13 @@ async function runAssistantTurn(assistantMsg, question, historyBase) {
 }
 
 /* تبدیل references به فهرست عنوان‌های یکتا (بدون عنوان ساختگی) */
-function safeReferenceUrl(value) {
+function safeReferenceUrl(value, officialOnly) {
   if (typeof value !== 'string' || !value.trim()) return '';
   try {
     const url = new URL(value.trim(), window.location.href);
-    return (url.protocol === 'http:' || url.protocol === 'https:') ? url.href : '';
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return '';
+    if (officialOnly && !(url.hostname === 'khamenei.ir' || url.hostname.endsWith('.khamenei.ir'))) return '';
+    return url.href;
   } catch (e) {
     return '';
   }
@@ -806,7 +809,7 @@ function normalizeRefs(refs) {
     } else if (item && typeof item === 'object') {
       title = item.title || item.document_title || item.doc_title || item.name || item.document || item.source || '';
       type = item.type || item.kind || '';
-      url = safeReferenceUrl(item.url || item.link || '');
+      url = safeReferenceUrl(item.url || item.link || '', state.activeAssistant === 'leader-martyr');
     }
     title = String(title || '').replace(/\s+/g, ' ').trim();
     if (!title) return;
