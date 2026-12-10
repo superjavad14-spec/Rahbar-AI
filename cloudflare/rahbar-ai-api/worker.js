@@ -250,18 +250,34 @@ async function discoverKhameneiUrls(question) {
   martyrLastDebug = { phase:"search-url", path:path, search_url:searchUrl };
   if (!searchUrl) { martyrLastDebug.phase="invalid-search-url"; return []; }
   let current = searchUrl;
+  let cookieHeader = "";
   for (let hop = 0; hop < 4; hop++) {
-    const r = await fetch(current, {
-      headers: { "Accept": "text/html,application/xhtml+xml", "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.0.0 Safari/537.36" },
-      redirect: "manual",
-      signal: AbortSignal.timeout(9000)
-    });
-    martyrLastDebug = { phase:"search-response", status:r.status, response_url:r.url || current, location:r.headers.get("location") || "" };
+    const headers = {
+      "Accept": "text/html,application/xhtml+xml",
+      "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.0.0 Safari/537.36",
+      "Referer": "https://farsi.khamenei.ir/search"
+    };
+    if (cookieHeader) headers.Cookie = cookieHeader;
+    const r = await fetch(current, { headers:headers, redirect:"manual", signal:AbortSignal.timeout(9000) });
+    const setCookie = r.headers.get("set-cookie") || "";
+    if (setCookie) {
+      const parts = setCookie.split(/,(?=[^;,]+=)/).map(function (x) { return x.split(";")[0].trim(); }).filter(Boolean);
+      if (parts.length) cookieHeader = parts.join("; ");
+    }
+    martyrLastDebug = {
+      phase:"search-response",
+      status:r.status,
+      response_url:r.url || current,
+      location:r.headers.get("location") || "",
+      cookie_names:cookieHeader.split(";").map(function (x) { return x.split("=")[0].trim(); }).filter(Boolean)
+    };
     if (r.status >= 300 && r.status < 400) {
       const location = r.headers.get("location");
       if (!location) { martyrLastDebug.phase="redirect-without-location"; return []; }
-      current = officialKhameneiUrl(new URL(location, current).href);
-      if (!current) { martyrLastDebug.phase="redirect-outside-allowlist"; return []; }
+      const next = officialKhameneiUrl(new URL(location, current).href);
+      if (!next) { martyrLastDebug.phase="redirect-outside-allowlist"; return []; }
+      if (next === current && !cookieHeader) { martyrLastDebug.phase="same-url-redirect-without-cookie"; return []; }
+      current = next;
       continue;
     }
     if (!r.ok) throw Error("official_search_http_" + r.status);
@@ -272,14 +288,17 @@ async function discoverKhameneiUrls(question) {
       return /\/(?:speech-content|news-content|message-content|letter-content|print-content|page|others-report|article-content)(?:\/|$)/i.test(path);
     }).slice(0, 12);
     martyrLastDebug = {
-      search_status: r.status,
-      search_html_length: html.length,
-      search_title: ((html.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1] || "").slice(0, 120),
-      candidate_count: candidates.length,
-      search_url: current
+      phase:"search-parsed",
+      search_status:r.status,
+      search_html_length:html.length,
+      search_title:((html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)||[])[1]||"").slice(0,120),
+      candidate_count:candidates.length,
+      search_url:current,
+      cookie_names:cookieHeader.split(";").map(function (x) { return x.split("=")[0].trim(); }).filter(Boolean)
     };
     return candidates;
   }
+  martyrLastDebug.phase="redirect-limit";
   return [];
 }
 function officialPageText(html) {
