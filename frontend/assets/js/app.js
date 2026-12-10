@@ -1167,6 +1167,7 @@ function showHomeView() {
   dom.homeView.hidden = false;
   dom.startView.hidden = true;
   dom.chatView.hidden = true;
+  if (window.location.search) window.history.replaceState({}, '', window.location.pathname);
   dom.appBody.scrollTo({ top: 0, behavior: 'auto' });
 }
 
@@ -1241,7 +1242,8 @@ dom.brandHome && dom.brandHome.addEventListener('click', (event) => {
   event.preventDefault();
   showHomeView();
 });
-dom.enterLeaderAssistant && dom.enterLeaderAssistant.addEventListener('click', showAssistantView);
+dom.enterLeaderAssistant && dom.enterLeaderAssistant.addEventListener('click', () => showAssistantView('leader-current'));
+dom.enterMartyrAssistant && dom.enterMartyrAssistant.addEventListener('click', () => { window.location.href = './leader-martyr/'; });
 
 dom.healthBtn && dom.healthBtn.addEventListener('click', () => checkHealth(true));
 dom.newChatBtn && dom.newChatBtn.addEventListener('click', startNewChat);
