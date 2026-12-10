@@ -230,25 +230,15 @@ function extractOfficialSearchUrls(html, baseUrl) {
   const re = /<a\b[^>]*href\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s>]+))[^>]*>/gi;
   let m;
   while ((m = re.exec(String(html || ""))) !== null) {
-    let href = decodeHtmlEntities(m[1] || m[2] || m[3] || "").trim();
+    const href = decodeHtmlEntities(m[1] || m[2] || m[3] || "").trim();
     if (!href) continue;
-    try {
-      if (href.startsWith("//")) href = "https:" + href;
-      let u = new URL(href, baseUrl || "https://farsi.khamenei.ir/");
-      if (u.hostname === "duckduckgo.com" && u.pathname.indexOf("/l/") === 0) {
-        href = u.searchParams.get("uddg") || u.searchParams.get("url") || "";
-      } else if ((u.hostname === "www.google.com" || u.hostname === "google.com") && u.pathname === "/url") {
-        href = u.searchParams.get("q") || u.searchParams.get("url") || "";
-      }
-    } catch (e) { continue; }
     let safe = "";
     try { safe = officialKhameneiUrl(new URL(href, baseUrl || "https://farsi.khamenei.ir/").href); } catch (e) { continue; }
     if (safe && !found.includes(safe)) found.push(safe);
-    if (found.length >= 12) break;
+    if (found.length >= 24) break;
   }
   return found;
 }
-
 async function discoverKhameneiUrls(question) {
   const searchUrl = officialKhameneiUrl("https://farsi.khamenei.ir/search-result?q=" + encodeURIComponent(String(question || "").slice(0, 400)));
   if (!searchUrl) return [];
