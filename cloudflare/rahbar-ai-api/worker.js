@@ -240,7 +240,11 @@ function extractOfficialSearchUrls(html, baseUrl) {
   return found;
 }
 async function discoverKhameneiUrls(question) {
-  const searchUrl = officialKhameneiUrl("https://farsi.khamenei.ir/search-result?q=" + encodeURIComponent(String(question || "").slice(0, 400)));
+  const value = String(question || "").slice(0, 400).trim()
+    .replace(/\s/ig, "+").replace(/\//ig, "").replace(/\+\+/ig, "+");
+  if (value.length < 2) return [];
+  const path = "/search/" + encodeURI(value) + "/service=all,type=all,date=all,mode=compound,sort=relation,page=1";
+  const searchUrl = officialKhameneiUrl("https://farsi.khamenei.ir" + path);
   if (!searchUrl) return [];
   let current = searchUrl;
   for (let hop = 0; hop < 4; hop++) {
