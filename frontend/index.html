@@ -119,7 +119,7 @@
                 </button>
               </article>
 
-              <article class="assistant-card is-upcoming">
+              <article class="assistant-card is-active">
                 <div class="assistant-card-main">
                   <span class="assistant-card-icon" aria-hidden="true">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
@@ -128,10 +128,13 @@
                   </span>
                   <div class="assistant-card-copy">
                     <h3>خط فکری رهبر شهید</h3>
-                    <span class="assistant-status is-soon">به‌زودی</span>
+                    <span class="assistant-status is-ready"><i aria-hidden="true"></i>فعال</span>
                   </div>
                 </div>
-                <button class="assistant-enter is-disabled" type="button" disabled>به‌زودی فعال می‌شود</button>
+                <button class="assistant-enter" id="enter-martyr-assistant" type="button">
+                  <span>ورود به دستیار</span>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+                </button>
               </article>
 
               <article class="assistant-card is-upcoming">
@@ -182,7 +185,7 @@
               </svg>
             </div>
             <h1 class="hero-title" id="start-title">خط فکری رهبر انقلاب</h1>
-            <p class="hero-mission">دستیار پژوهشی فارسی برای گفت‌وگو بر پایه منابع گردآوری‌شده؛ پاسخ‌ها مستند به همان اسناد ارائه می‌شوند.</p>
+            <p class="hero-mission" id="hero-mission">دستیار پژوهشی فارسی برای گفت‌وگو بر پایه منابع گردآوری‌شده؛ پاسخ‌ها مستند به همان اسناد ارائه می‌شوند.</p>
 
             <!-- کادر اصلی پرسش (فرم از اینجا به پایین صفحه منتقل می‌شود) -->
             <div class="hero-composer-slot" id="composer-slot-start"></div>
