@@ -294,24 +294,42 @@ async function discoverKhameneiUrls(question) {
   ];
   return Array.from(new Set(combined)).slice(0, 12);
 }
+function extractOfficialDiv(html, marker) {
+  const pos = String(html || "").indexOf(marker);
+  if (pos < 0) return "";
+  const start = String(html).lastIndexOf("<div", pos);
+  const openEnd = String(html).indexOf(">", pos) + 1;
+  if (start < 0 || openEnd <= 0) return "";
+  let depth = 1;
+  const re = /<\/?div\b[^>]*>/gi;
+  re.lastIndex = openEnd;
+  let m;
+  while ((m = re.exec(String(html))) !== null) {
+    if (/^<div\b/i.test(m[0])) depth++;
+    else if (/^<\/div\b/i.test(m[0])) depth--;
+    if (depth === 0) return String(html).slice(openEnd, m.index);
+  }
+  return String(html).slice(openEnd);
+}
+
 function officialPageText(html) {
-  let content = String(html || "");
-  const titleMatch = content.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
-  const h1Match = content.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i);
-  const title = decodeHtmlEntities((h1Match && h1Match[1]) || (titleMatch && titleMatch[1]) || "")
+  let source = String(html || "").replace(/<(script|style|noscript)\b[^>]*>[\s\S]*?<\/\1>/gi, " ");
+  let content = extractOfficialDiv(source, 'class="Content"') ||
+                extractOfficialDiv(source, 'id="newsContentInnerSide"') ||
+                source;
+  const titleMatch = source.match(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']*)["']/i) ||
+                     source.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+  const h3Match = content.match(/<h3[^>]*>([\s\S]*?)<\/h3>/i);
+  const title = decodeHtmlEntities((h3Match && h3Match[1]) || (titleMatch && titleMatch[1]) || "")
     .replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
-  const mainMatch = content.match(/<main\b[^>]*>([\s\S]*?)<\/main>/i) ||
-                    content.match(/<article\b[^>]*>([\s\S]*?)<\/article>/i);
-  if (mainMatch && mainMatch[1].length > 500) content = mainMatch[1];
   content = content
-    .replace(/<(script|style|noscript|svg|nav|footer|header|form|aside)\b[^>]*>[\s\S]*?<\/\1>/gi, " ")
+    .replace(/<(nav|footer|header|form|aside)\b[^>]*>[\s\S]*?<\/\1>/gi, " ")
     .replace(/<(br|\/p|\/div|\/li|\/h[1-6]|\/tr)\b[^>]*>/gi, "\n")
     .replace(/<[^>]+>/g, " ");
   const text = decodeHtmlEntities(content).replace(/[\t\r ]+/g, " ").replace(/\n\s+/g, "\n")
     .replace(/\n{3,}/g, "\n\n").trim();
-  return { title: title || "صفحه رسمی KHAMENEI.IR", text: text.slice(0, 10000) };
+  return { title:title || "صفحه رسمی KHAMENEI.IR", text:text.slice(0, 10000) };
 }
-
 async function fetchOfficialKhameneiPage(initialUrl) {
   let current = officialKhameneiUrl(initialUrl);
   if (!current) return null;
