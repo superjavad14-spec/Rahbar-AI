@@ -234,14 +234,15 @@ function extractOfficialSearchUrls(html, baseUrl) {
     if (!href) continue;
     try {
       if (href.startsWith("//")) href = "https:" + href;
-      let u = new URL(href);
+      let u = new URL(href, baseUrl || "https://farsi.khamenei.ir/");
       if (u.hostname === "duckduckgo.com" && u.pathname.indexOf("/l/") === 0) {
         href = u.searchParams.get("uddg") || u.searchParams.get("url") || "";
       } else if ((u.hostname === "www.google.com" || u.hostname === "google.com") && u.pathname === "/url") {
         href = u.searchParams.get("q") || u.searchParams.get("url") || "";
       }
     } catch (e) { continue; }
-    const safe = officialKhameneiUrl(new URL(href, baseUrl || "https://farsi.khamenei.ir/").href);
+    let safe = "";
+    try { safe = officialKhameneiUrl(new URL(href, baseUrl || "https://farsi.khamenei.ir/").href); } catch (e) { continue; }
     if (safe && !found.includes(safe)) found.push(safe);
     if (found.length >= 12) break;
   }
