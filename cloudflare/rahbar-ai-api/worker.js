@@ -238,7 +238,7 @@ function extractOfficialSearchUrls(html, baseUrl) {
     try { safe = officialKhameneiUrl(new URL(href, baseUrl || "https://farsi.khamenei.ir/").href); } catch (e) { continue; }
     if (!safe) continue;
     const path = new URL(safe).pathname;
-    if (!/\/(?:speech-content|news-content|message-content|letter-content|print-content|page|others-report|article-content)(?:\/|$)/i.test(path)) continue;
+    if (!/\/(?:speech-content|message-content|letter-content|print-content)(?:\/|$)/i.test(path)) continue;
     if (!found.includes(safe)) found.push(safe);
     if (found.length >= 24) break;
   }
@@ -247,64 +247,53 @@ function extractOfficialSearchUrls(html, baseUrl) {
 async function discoverKhameneiUrls(question) {
   const value = String(question || "").slice(0, 400).trim()
     .replace(/\s/ig, "+").replace(/\//ig, "").replace(/\+\+/ig, "+");
-  martyrLastDebug = { phase:"discover-start", value:value };
-  if (value.length < 2) { martyrLastDebug.phase="query-too-short"; return []; }
-  const path = "/search/" + encodeURI(value) + "/service=all,type=all,date=all,mode=compound,sort=relation,page=1";
-  const searchUrl = officialKhameneiUrl("https://farsi.khamenei.ir" + path);
-  martyrLastDebug = { phase:"search-url", path:path, search_url:searchUrl };
-  if (!searchUrl) { martyrLastDebug.phase="invalid-search-url"; return []; }
-  let current = searchUrl;
-  let cookieHeader = "";
-  for (let hop = 0; hop < 4; hop++) {
-    const headers = {
-      "Accept": "text/html,application/xhtml+xml",
-      "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.0.0 Safari/537.36",
-      "Referer": "https://farsi.khamenei.ir/search"
-    };
-    if (cookieHeader) headers.Cookie = cookieHeader;
-    const r = await fetch(current, { headers:headers, redirect:"manual", signal:AbortSignal.timeout(9000) });
-    const setCookie = r.headers.get("set-cookie") || "";
-    if (setCookie) {
-      const parts = setCookie.split(/,(?=[^;,]+=)/).map(function (x) { return x.split(";")[0].trim(); }).filter(Boolean);
-      if (parts.length) cookieHeader = parts.join("; ");
-      martyrSiteCookieHeader = cookieHeader;
+  if (value.length < 2) return [];
+  let cookieHeader = martyrSiteCookieHeader;
+  async function searchCategory(service, type) {
+    const path = "/search/" + encodeURI(value) + "/service=" + service + ",type=" + type + ",date=all,mode=compound,sort=relation,page=1";
+    const searchUrl = officialKhameneiUrl("https://farsi.khamenei.ir" + path);
+    if (!searchUrl) return [];
+    let current = searchUrl;
+    for (let hop = 0; hop < 4; hop++) {
+      const headers = {
+        "Accept": "text/html,application/xhtml+xml",
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.0.0 Safari/537.36",
+        "Referer": "https://farsi.khamenei.ir/search"
+      };
+      if (cookieHeader) headers.Cookie = cookieHeader;
+      const r = await fetch(current, { headers:headers, redirect:"manual", signal:AbortSignal.timeout(9000) });
+      const setCookie = r.headers.get("set-cookie") || "";
+      if (setCookie) {
+        const parts = setCookie.split(/,(?=[^;,]+=)/).map(function (x) { return x.split(";")[0].trim(); }).filter(Boolean);
+        if (parts.length) cookieHeader = parts.join("; ");
+      }
+      if (r.status >= 300 && r.status < 400) {
+        const location = r.headers.get("location");
+        if (!location) return [];
+        const next = officialKhameneiUrl(new URL(location, current).href);
+        if (!next) return [];
+        if (next === current && !cookieHeader) return [];
+        current = next;
+        continue;
+      }
+      if (!r.ok) throw Error("official_search_http_" + r.status);
+      if (!officialKhameneiUrl(r.url || current)) throw Error("official_search_redirect_blocked");
+      const html = await r.text();
+      return extractOfficialSearchUrls(html, current);
     }
-    martyrLastDebug = {
-      phase:"search-response",
-      status:r.status,
-      response_url:r.url || current,
-      location:r.headers.get("location") || "",
-      cookie_names:cookieHeader.split(";").map(function (x) { return x.split("=")[0].trim(); }).filter(Boolean)
-    };
-    if (r.status >= 300 && r.status < 400) {
-      const location = r.headers.get("location");
-      if (!location) { martyrLastDebug.phase="redirect-without-location"; return []; }
-      const next = officialKhameneiUrl(new URL(location, current).href);
-      if (!next) { martyrLastDebug.phase="redirect-outside-allowlist"; return []; }
-      if (next === current && !cookieHeader) { martyrLastDebug.phase="same-url-redirect-without-cookie"; return []; }
-      current = next;
-      continue;
-    }
-    if (!r.ok) throw Error("official_search_http_" + r.status);
-    if (!officialKhameneiUrl(r.url || current)) throw Error("official_search_redirect_blocked");
-    const html = await r.text();
-    const candidates = extractOfficialSearchUrls(html, current).filter(function (url) {
-      const path = new URL(url).pathname;
-      return /\/(?:speech-content|news-content|message-content|letter-content|print-content|page|others-report|article-content)(?:\/|$)/i.test(path);
-    }).slice(0, 12);
-    martyrLastDebug = {
-      phase:"search-parsed",
-      search_status:r.status,
-      search_html_length:html.length,
-      search_title:((html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)||[])[1]||"").slice(0,120),
-      candidate_count:candidates.length,
-      search_url:current,
-      cookie_names:cookieHeader.split(";").map(function (x) { return x.split("=")[0].trim(); }).filter(Boolean)
-    };
-    return candidates;
+    return [];
   }
-  martyrLastDebug.phase="redirect-limit";
-  return [];
+  const messageFirst = /پیام|نامه/.test(question);
+  const first = await searchCategory(messageFirst ? "4" : "2", messageFirst ? "message" : "speech");
+  const second = await searchCategory(messageFirst ? "2" : "4", messageFirst ? "speech" : "message");
+  martyrSiteCookieHeader = cookieHeader;
+  const combined = [
+    ...first.slice(0, 4),
+    ...second.slice(0, 2),
+    ...first.slice(4, 8),
+    ...second.slice(2, 4)
+  ];
+  return Array.from(new Set(combined)).slice(0, 12);
 }
 function officialPageText(html) {
   let content = String(html || "");
