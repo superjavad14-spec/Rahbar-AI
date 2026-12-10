@@ -197,6 +197,7 @@ const MARTYR_CACHE_TTL = 5 * 60 * 1000;
 const MARTYR_CACHE_MAX = 32;
 const martyrSearchCache = new Map();
 let martyrLastDebug = {};
+let martyrSiteCookieHeader = "";
 
 function officialKhameneiUrl(value) {
   try {
@@ -235,7 +236,10 @@ function extractOfficialSearchUrls(html, baseUrl) {
     if (!href) continue;
     let safe = "";
     try { safe = officialKhameneiUrl(new URL(href, baseUrl || "https://farsi.khamenei.ir/").href); } catch (e) { continue; }
-    if (safe && !found.includes(safe)) found.push(safe);
+    if (!safe) continue;
+    const path = new URL(safe).pathname;
+    if (!/\/(?:speech-content|news-content|message-content|letter-content|print-content|page|others-report|article-content)(?:\/|$)/i.test(path)) continue;
+    if (!found.includes(safe)) found.push(safe);
     if (found.length >= 24) break;
   }
   return found;
@@ -263,6 +267,7 @@ async function discoverKhameneiUrls(question) {
     if (setCookie) {
       const parts = setCookie.split(/,(?=[^;,]+=)/).map(function (x) { return x.split(";")[0].trim(); }).filter(Boolean);
       if (parts.length) cookieHeader = parts.join("; ");
+      martyrSiteCookieHeader = cookieHeader;
     }
     martyrLastDebug = {
       phase:"search-response",
@@ -322,19 +327,31 @@ function officialPageText(html) {
 async function fetchOfficialKhameneiPage(initialUrl) {
   let current = officialKhameneiUrl(initialUrl);
   if (!current) return null;
+  let cookieHeader = new URL(current).hostname === "farsi.khamenei.ir" ? martyrSiteCookieHeader : "";
   for (let hop = 0; hop < 4; hop++) {
-    const r = await fetch(current, {
-      headers: { "Accept": "text/html,application/xhtml+xml", "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.0.0 Safari/537.36" },
-      redirect: "manual",
-      signal: AbortSignal.timeout(8000)
-    });
+    const headers = {
+      "Accept": "text/html,application/xhtml+xml",
+      "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.0.0 Safari/537.36",
+      "Referer": "https://farsi.khamenei.ir/search"
+    };
+    if (cookieHeader && new URL(current).hostname === "farsi.khamenei.ir") headers.Cookie = cookieHeader;
+    const r = await fetch(current, { headers:headers, redirect:"manual", signal:AbortSignal.timeout(8000) });
+    const setCookie = r.headers.get("set-cookie") || "";
+    if (setCookie) {
+      const parts = setCookie.split(/,(?=[^;,]+=)/).map(function (x) { return x.split(";")[0].trim(); }).filter(Boolean);
+      if (parts.length) cookieHeader = parts.join("; ");
+      martyrSiteCookieHeader = cookieHeader;
+    }
     if (r.status >= 300 && r.status < 400) {
       const location = r.headers.get("location");
       if (!location) return null;
-      current = officialKhameneiUrl(new URL(location, current).href);
-      if (!current) return null;
+      const next = officialKhameneiUrl(new URL(location, current).href);
+      if (!next) return null;
+      if (next === current && !cookieHeader) return null;
+      current = next;
       continue;
     }
+    martyrLastDebug.page_statuses = (martyrLastDebug.page_statuses || []).concat([r.status]);
     if (!r.ok) return null;
     const finalUrl = officialKhameneiUrl(r.url || current);
     if (!finalUrl) return null;
@@ -347,17 +364,10 @@ async function fetchOfficialKhameneiPage(initialUrl) {
                  /message-content/.test(path) ? "پیام" :
                  /letter-content/.test(path) ? "نامه" :
                  /news-content/.test(path) ? "خبر رسمی" : "صفحه رسمی";
-    return {
-      title: parsed.title,
-      type: type,
-      text: parsed.text,
-      url: finalUrl,
-      date: dateOf(parsed.title + " " + parsed.text)
-    };
+    return { title:parsed.title, type:type, text:parsed.text, url:finalUrl, date:dateOf(parsed.title + " " + parsed.text) };
   }
   return null;
 }
-
 async function getKhameneiDocs(question) {
   const key = norm(question).slice(0, 240);
   const cached = martyrSearchCache.get(key);
