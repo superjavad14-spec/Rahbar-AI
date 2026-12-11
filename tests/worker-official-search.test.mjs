@@ -1,0 +1,88 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import test from "node:test";
+
+const source = await readFile(new URL("../cloudflare/rahbar-ai-api/worker.js", import.meta.url), "utf8");
+const start = source.indexOf("async function discoverKhameneiUrls(question) {");
+const end = source.indexOf("\nfunction extractOfficialDiv", start);
+assert.ok(start >= 0 && end > start, "discoverKhameneiUrls must exist in the Worker source");
+const functionSource = source.slice(start, end);
+
+function makeDiscovery(fetchImpl) {
+  const factory = new Function(
+    "officialKhameneiUrl",
+    "extractOfficialSearchUrls",
+    "fetch",
+    "AbortSignal",
+    "console",
+    "let martyrSiteCookieHeader = \"\";\n" +
+      functionSource +
+      "\nreturn { discoverKhameneiUrls, getCookieHeader: () => martyrSiteCookieHeader };"
+  );
+  const officialUrl = (value) => {
+    try {
+      const url = new URL(value);
+      return url.protocol === "https:" && url.hostname === "farsi.khamenei.ir" ? url.href : "";
+    } catch {
+      return "";
+    }
+  };
+  const extract = (html) => {
+    if (html.includes("speech-hit")) return ["https://farsi.khamenei.ir/speech-content/100"];
+    if (html.includes("message-hit")) return ["https://farsi.khamenei.ir/message-content/200"];
+    return [];
+  };
+  return factory(officialUrl, extract, fetchImpl, AbortSignal, { warn() {} });
+}
+
+test("searches the two official categories concurrently and merges their cookies", async () => {
+  let active = 0;
+  let maximumActive = 0;
+  const fetchMock = async (url) => {
+    active += 1;
+    maximumActive = Math.max(maximumActive, active);
+    await new Promise((resolve) => setTimeout(resolve, 15));
+    active -= 1;
+    const speech = url.includes("/service=2,");
+    return new Response(speech ? "speech-hit" : "message-hit", {
+      status: 200,
+      headers: { "set-cookie": speech ? "speech_session=one; Path=/" : "message_session=two; Path=/" },
+    });
+  };
+
+  const runtime = makeDiscovery(fetchMock);
+  const result = await runtime.discoverKhameneiUrls("نظر کلی");
+  assert.equal(maximumActive, 2, "both category requests should overlap");
+  assert.equal(result.complete, true);
+  assert.deepEqual(result.urls, [
+    "https://farsi.khamenei.ir/speech-content/100",
+    "https://farsi.khamenei.ir/message-content/200",
+  ]);
+  assert.match(runtime.getCookieHeader(), /speech_session=one/);
+  assert.match(runtime.getCookieHeader(), /message_session=two/);
+});
+
+test("keeps results from the successful category when the other category fails", async () => {
+  const fetchMock = async (url) => {
+    if (url.includes("/service=2,")) return new Response("unavailable", { status: 503 });
+    return new Response("message-hit", { status: 200 });
+  };
+  const runtime = makeDiscovery(fetchMock);
+  const result = await runtime.discoverKhameneiUrls("نظر کلی");
+  assert.equal(result.complete, false);
+  assert.deepEqual(result.urls, ["https://farsi.khamenei.ir/message-content/200"]);
+});
+
+test("fails explicitly when both official categories fail", async () => {
+  const runtime = makeDiscovery(async () => new Response("unavailable", { status: 503 }));
+  await assert.rejects(
+    runtime.discoverKhameneiUrls("نظر کلی"),
+    /official_search_all_categories_failed/
+  );
+});
+
+test("bounds each request and the total discovery operation", () => {
+  assert.match(functionSource, /AbortSignal\.timeout\(11000\)/);
+  assert.match(functionSource, /AbortSignal\.timeout\(3500\)/);
+  assert.match(functionSource, /AbortSignal\.any\(\[deadlineSignal,/);
+});
