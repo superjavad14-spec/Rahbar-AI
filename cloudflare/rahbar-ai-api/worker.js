@@ -630,24 +630,58 @@ if(!matches.length)return reply({answer:isMartyr?"در جست‌وجوی زند�
 var selected=[],ctxLen=0;
 for(var i=0;i<matches.length;i++){var d=matches[i],block="شناسه: R"+(selected.length+1)+"\nعنوان: "+d.title+"\nنوع: "+d.type+(d.date?"\nتاریخ: "+String(d.date):"")+(d.url?"\nنشانی رسمی: "+d.url:"")+"\nمتن منبع:\n"+d.text.slice(0,6000);if(ctxLen+block.length>26000&&selected.length>=3)continue;selected.push(Object.assign({},d,{id:"R"+(selected.length+1),block:block}));ctxLen+=block.length+20;if(selected.length>=10)break;}
 var hist=historyOf(b.history),context=selected.map(function(x){return x.block;}).join("\n\n----------------\n\n");
-var prompt=["نوع پرسش: "+qtype(q),feedbackGuidance?("راهنمای بهبود بر پایه بازخوردهای اخیر:\n"+feedbackGuidance):"",hist?"گفتگوی قبلی فقط برای فهم ارجاع‌هاست و منبع factual نیست:\n"+hist:"","منابع بازیابی‌شده ممکن است شامل سند نامرتبط باشند. فقط شواهد واقعاً پشتیبان را انتخاب کن.",context,"پرسش فعلی:\n"+q,"خروجی فقط JSON مطابق schema باشد. answer پاسخ کامل باشد. evidence شامل شناسه منبع و نقل‌قول مستقیم و دقیق از متن همان منبع باشد. شناسه یا نقل‌قول ساختگی نساز."].filter(Boolean).join("\n\n");
+var prompt=["نوع پرسش: "+qtype(q),feedbackGuidance?("راهنمای بهبود بر پایه بازخوردهای اخیر:\n"+feedbackGuidance):"",hist?"گفتگوی قبلی فقط برای فهم ارجاع‌هاست و منبع factual نیست:\n"+hist:"","منابع بازیابی‌شده ممکن است شامل سند نامرتبط باشند. فقط شواهد واقعاً پشتیبان را انتخاب کن.",context,"پرسش فعلی:\n"+q,"خروجی فقط JSON و دقیقاً با این ساختار باشد: {\"answer\":\"متن پاسخ\",\"insufficient_evidence\":false,\"evidence\":[{\"source_id\":\"R1\",\"quote\":\"نقل‌قول دقیق منبع\"}],\"follow_up_questions\":[]}. answer پاسخ کامل باشد. evidence فقط شناسه‌های معتبر R و نقل‌قول مستقیم و دقیق از متن همان منبع داشته باشد. شناسه یا نقل‌قول ساختگی نساز."].filter(Boolean).join("\n\n");
+var systemPrompt=(isMartyr?RULES.concat(MARTYR_RULES):RULES).join("\n");
 var geminiUrl="https://generativelanguage.googleapis.com/v1beta/models/"+MODEL+":generateContent";
-var geminiPayload=JSON.stringify({systemInstruction:{parts:[{text:isMartyr?RULES+"\n"+MARTYR_RULES:RULES}]},contents:[{role:"user",parts:[{text:prompt}]}],generationConfig:{temperature:0.1,maxOutputTokens:2200,responseMimeType:"application/json",responseSchema:{type:"OBJECT",properties:{answer:{type:"STRING"},insufficient_evidence:{type:"BOOLEAN"},evidence:{type:"ARRAY",items:{type:"OBJECT",properties:{source_id:{type:"STRING"},quote:{type:"STRING"}},required:["source_id","quote"]}},follow_up_questions:{type:"ARRAY",items:{type:"STRING"}}},required:["answer","insufficient_evidence","evidence","follow_up_questions"]}}});
+var geminiPayload=JSON.stringify({systemInstruction:{parts:[{text:systemPrompt}]},contents:[{role:"user",parts:[{text:prompt}]}],generationConfig:{temperature:0.1,maxOutputTokens:2200,responseMimeType:"application/json",responseSchema:{type:"OBJECT",properties:{answer:{type:"STRING"},insufficient_evidence:{type:"BOOLEAN"},evidence:{type:"ARRAY",items:{type:"OBJECT",properties:{source_id:{type:"STRING"},quote:{type:"STRING"}},required:["source_id","quote"]}},follow_up_questions:{type:"ARRAY",items:{type:"STRING"}}},required:["answer","insufficient_evidence","evidence","follow_up_questions"]}}});
 var geminiHeaders={"x-goog-api-key":env.GEMINI_API_KEY,"Content-Type":"application/json"};
-var geminiFirstAt=Date.now();
-var g=await fetch(geminiUrl,{method:"POST",headers:geminiHeaders,body:geminiPayload,signal:AbortSignal.any([request.signal,chatDeadline,AbortSignal.timeout(55000)])});
-if(g.status===503&&Date.now()-geminiFirstAt<12000&&!request.signal.aborted&&!chatDeadline.aborted){
-  try{if(g.body)await g.body.cancel();}catch(e){}
-  await new Promise(function(resolve){setTimeout(resolve,900);});
-  if(!request.signal.aborted&&!chatDeadline.aborted){
-    console.warn("gemini_retry",JSON.stringify({first_status:503,delay_ms:900}));
-    g=await fetch(geminiUrl,{method:"POST",headers:geminiHeaders,body:geminiPayload,signal:AbortSignal.any([request.signal,chatDeadline,AbortSignal.timeout(55000)])});
+var geminiFirstAt=Date.now(),g=null,geminiFailure=null;
+try{
+  g=await fetch(geminiUrl,{method:"POST",headers:geminiHeaders,body:geminiPayload,signal:AbortSignal.any([request.signal,chatDeadline,AbortSignal.timeout(55000)])});
+  if(g.status===503&&Date.now()-geminiFirstAt<12000&&!request.signal.aborted&&!chatDeadline.aborted){
+    try{if(g.body)await g.body.cancel();}catch(e){}
+    await new Promise(function(resolve){setTimeout(resolve,900);});
+    if(!request.signal.aborted&&!chatDeadline.aborted){
+      console.warn("gemini_retry",JSON.stringify({first_status:503,delay_ms:900}));
+      g=await fetch(geminiUrl,{method:"POST",headers:geminiHeaders,body:geminiPayload,signal:AbortSignal.any([request.signal,chatDeadline,AbortSignal.timeout(55000)])});
+    }
   }
+}catch(error){
+  if(request.signal.aborted||chatDeadline.aborted)throw error;
+  geminiFailure=error;
+  console.warn("gemini_network_failure",String(error).slice(0,160));
 }
 if(chatDeadline.aborted&&!request.signal.aborted)throw Error("chat_deadline_exceeded");
-var gd=await g.json().catch(function(){return{};});if(!g.ok){var er=gd&&gd.error?gd.error:{};var detail=String(er.message||"خطای Gemini").replace(/AIza[0-9A-Za-z_-]+/g,"[REDACTED]").slice(0,300);console.error("Gemini",g.status,detail);return reply({error:"سرویس Gemini پاسخ‌گو نیست.",provider_status:g.status,provider_detail:detail},502);}
-var ca=gd&&gd.candidates&&gd.candidates[0],co=ca&&ca.content,ps=co&&co.parts,txt=ps?ps.map(function(x){return x.text||"";}).join(""):"";
-var result;try{result=JSON.parse(txt);}catch(e){result=null;}
+var transientGeminiFailure=!!geminiFailure||(!!g&&!g.ok&&[408,429,500,502,503,504].includes(g.status));
+var fallbackUsed=false,activeModel=MODEL,txt="";
+if(transientGeminiFailure){
+  try{if(g&&g.body)await g.body.cancel();}catch(e){}
+  if(!env.APINEX_API_KEY){
+    console.error("apinex_fallback_unconfigured",JSON.stringify({gemini_status:g?g.status:null}));
+    return reply({error:"Gemini موقتاً در دسترس نیست و کلید سرویس جایگزین روی سرور تنظیم نشده است.",provider_status:g?g.status:null},502);
+  }
+  try{
+    txt=await callApinexFallback(systemPrompt,prompt,env.APINEX_API_KEY,AbortSignal.any([request.signal,chatDeadline,AbortSignal.timeout(18000)]));
+    fallbackUsed=true;
+    activeModel=APINEX_MODEL;
+    console.warn("model_fallback_used",JSON.stringify({from:MODEL,to:APINEX_MODEL,reason:geminiFailure?"network_error":"http_"+g.status}));
+  }catch(error){
+    if(chatDeadline.aborted&&!request.signal.aborted)throw Error("chat_deadline_exceeded");
+    console.error("apinex_fallback_failure",String(error).slice(0,160));
+    return reply({error:"Gemini پاسخ‌گو نبود و مدل جایگزین APInex نیز در حال حاضر پاسخ معتبری نداد.",fallback_model:APINEX_MODEL,provider_detail:String(error).slice(0,120)},502);
+  }
+}else{
+  var gd=await g.json().catch(function(){return {};});
+  if(!g.ok){
+    var er=gd&&gd.error?gd.error:{};
+    var detail=String(er.message||"خطای Gemini").replace(/AIza[0-9A-Za-z_-]+/g,"[REDACTED]").slice(0,300);
+    console.error("Gemini",g.status,detail);
+    return reply({error:"سرویس Gemini پاسخ‌گو نیست.",provider_status:g.status,provider_detail:detail},502);
+  }
+  var ca=gd&&gd.candidates&&gd.candidates[0],co=ca&&ca.content,ps=co&&co.parts;
+  txt=ps?ps.map(function(x){return x.text||"";}).join(""):"";
+}
+var result;try{result=parseModelJson(txt);}catch(e){result=null;}
 if(!result||typeof result.answer!=="string")return reply({error:"پاسخ ساختاریافته و معتبر از Gemini دریافت نشد."},502);
 var ev=Array.isArray(result.evidence)?result.evidence:[],verified=[];
 ev.slice(0,8).forEach(function(x){var source=selected.find(function(y){return y.id===(x&&x.source_id);});if(!source||typeof x.quote!=="string"||!validQuote(x.quote,source.text))return;if(!verified.some(function(y){return y.id===source.id;}))verified.push(source);});
@@ -659,6 +693,6 @@ var references=isMartyr?verified.map(function(x){return{title:x.title,type:x.typ
 var follow=Array.isArray(result.follow_up_questions)?Array.from(new Set(result.follow_up_questions.filter(function(x){return typeof x==="string";}).map(function(x){return x.trim();}).filter(function(x){return x.length>8&&x.length<180;}))).slice(0,2):[];
 
 
-return reply({answer:answer,references:references,source:refs.join("؛ "),model:MODEL,retrieved_chunks:selected.length,evidence_validated:verified.length>0,question_type:qtype(q),follow_up_questions:follow,assistant:isMartyr?"leader-martyr":"leader-current"});
+return reply({answer:answer,references:references,source:refs.join("؛ "),model:activeModel,retrieved_chunks:selected.length,evidence_validated:verified.length>0,question_type:qtype(q),follow_up_questions:follow,assistant:isMartyr?"leader-martyr":"leader-current"});
 }catch(error){var timedOut=chatDeadline.aborted&&!request.signal.aborted;console.error("chat_failure",JSON.stringify({duration_ms:Date.now()-startedAt,timed_out:timedOut,error:String(error).slice(0,180)}));return reply({error:timedOut?"زمان پاسخ‌گویی به پایان رسید؛ لطفاً دوباره تلاش کنید.":"دریافت منابع یا ارتباط با سرویس پاسخ‌گویی با مشکل مواجه شد.",detail:timedOut?"chat_deadline_exceeded":String(error).slice(0,180)},timedOut?504:502);}
 }};
