@@ -15,7 +15,8 @@ function makeDiscovery(fetchImpl, initialCookie = "") {
     "fetch",
     "AbortSignal",
     "console",
-    "let martyrSiteCookieHeader = \"\";\n" +
+    "initialCookie",
+    "let martyrSiteCookieHeader = initialCookie || \"\";\n" +
       functionSource +
       "\nreturn { discoverKhameneiUrls, getCookieHeader: () => martyrSiteCookieHeader };"
   );
