@@ -97,6 +97,13 @@ test("fails explicitly when both official categories fail", async () => {
   );
 });
 
+test("caps the whole chat operation and both Gemini attempts at 50 seconds", () => {
+  assert.match(source, /var chatDeadline=AbortSignal\.timeout\(50000\);/);
+  const boundedCalls = [...source.matchAll(/signal:AbortSignal\.any\(\[request\.signal,chatDeadline,AbortSignal\.timeout\(55000\)\]\)/g)];
+  assert.equal(boundedCalls.length, 2, "both the first Gemini call and its retry must share the chat deadline");
+  assert.match(source, /timedOut\?504:502/);
+});
+
 test("bounds each request and the total discovery operation", () => {
   assert.match(functionSource, /AbortSignal\.timeout\(11000\)/);
   assert.match(functionSource, /AbortSignal\.timeout\(3500\)/);
