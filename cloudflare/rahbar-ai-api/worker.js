@@ -615,7 +615,7 @@ if(u.pathname==="/health/leader-martyr"&&request.method==="GET"){try{var liveDoc
 if(u.pathname==="/health"&&request.method==="GET"){try{var ds=await getDocs();return reply({ok:true,service:"rahbar-ai-api",status:"chat-ready",source_files:new Set(ds.map(function(x){return x.title;})).size,source_chunks:ds.length,retrieval:"hybrid-keyword-synonym-fuzzy",evidence_validation:true,model:MODEL});}catch(e){return reply({ok:false,service:"rahbar-ai-api",status:"sources-unavailable",detail:String(e).slice(0,180)},503);}}
 if(u.pathname==="/api/feedback"&&request.method==="POST")return handleFeedback(request,env);
 if(u.pathname!=="/api/chat"||request.method!=="POST")return reply({error:"Not found"},404);
-if(!env.GEMINI_API_KEY)return reply({error:"کلید Gemini روی سرور تنظیم نشده است."},503);
+if(!env.GEMINI_API_KEY&&!env.APINEX_API_KEY)return reply({error:"کلید هیچ‌یک از سرویس‌های پاسخ‌گو روی سرور تنظیم نشده است."},503);
 var b;try{var raw=await request.text();if(raw.length>20000)return reply({error:"درخواست بیش از حد مجاز است."},413);b=JSON.parse(raw);}catch(e){return reply({error:"درخواست معتبر نیست."},400);}
 var q=typeof b.message==="string"?b.message.trim():"";if(!q)return reply({error:"لطفاً پرسش خود را بنویسید."},400);if(q.length>3000)return reply({error:"پرسش بیش از حد طولانی است."},413);
 var startedAt=Date.now();
@@ -636,24 +636,28 @@ var geminiUrl="https://generativelanguage.googleapis.com/v1beta/models/"+MODEL+"
 var geminiPayload=JSON.stringify({systemInstruction:{parts:[{text:systemPrompt}]},contents:[{role:"user",parts:[{text:prompt}]}],generationConfig:{temperature:0.1,maxOutputTokens:2200,responseMimeType:"application/json",responseSchema:{type:"OBJECT",properties:{answer:{type:"STRING"},insufficient_evidence:{type:"BOOLEAN"},evidence:{type:"ARRAY",items:{type:"OBJECT",properties:{source_id:{type:"STRING"},quote:{type:"STRING"}},required:["source_id","quote"]}},follow_up_questions:{type:"ARRAY",items:{type:"STRING"}}},required:["answer","insufficient_evidence","evidence","follow_up_questions"]}}});
 var geminiHeaders={"x-goog-api-key":env.GEMINI_API_KEY,"Content-Type":"application/json"};
 var geminiFirstAt=Date.now(),g=null,geminiFailure=null;
-try{
-  g=await fetch(geminiUrl,{method:"POST",headers:geminiHeaders,body:geminiPayload,signal:AbortSignal.any([request.signal,chatDeadline,AbortSignal.timeout(55000)])});
-  if(g.status===503&&Date.now()-geminiFirstAt<12000&&!request.signal.aborted&&!chatDeadline.aborted){
-    try{if(g.body)await g.body.cancel();}catch(e){}
-    await new Promise(function(resolve){setTimeout(resolve,900);});
-    if(!request.signal.aborted&&!chatDeadline.aborted){
-      console.warn("gemini_retry",JSON.stringify({first_status:503,delay_ms:900}));
-      g=await fetch(geminiUrl,{method:"POST",headers:geminiHeaders,body:geminiPayload,signal:AbortSignal.any([request.signal,chatDeadline,AbortSignal.timeout(55000)])});
+if(!env.GEMINI_API_KEY){
+  geminiFailure=Error("gemini_key_missing");
+}else{
+  try{
+    g=await fetch(geminiUrl,{method:"POST",headers:geminiHeaders,body:geminiPayload,signal:AbortSignal.any([request.signal,chatDeadline,AbortSignal.timeout(55000)])});
+    if(g.status===503&&Date.now()-geminiFirstAt<12000&&!request.signal.aborted&&!chatDeadline.aborted){
+      try{if(g.body)await g.body.cancel();}catch(e){}
+      await new Promise(function(resolve){setTimeout(resolve,900);});
+      if(!request.signal.aborted&&!chatDeadline.aborted){
+        console.warn("gemini_retry",JSON.stringify({first_status:503,delay_ms:900}));
+        g=await fetch(geminiUrl,{method:"POST",headers:geminiHeaders,body:geminiPayload,signal:AbortSignal.any([request.signal,chatDeadline,AbortSignal.timeout(55000)])});
+      }
     }
+  }catch(error){
+    if(request.signal.aborted||chatDeadline.aborted)throw error;
+    geminiFailure=error;
+    console.warn("gemini_network_failure",String(error).slice(0,160));
   }
-}catch(error){
-  if(request.signal.aborted||chatDeadline.aborted)throw error;
-  geminiFailure=error;
-  console.warn("gemini_network_failure",String(error).slice(0,160));
 }
 if(chatDeadline.aborted&&!request.signal.aborted)throw Error("chat_deadline_exceeded");
 var transientGeminiFailure=!!geminiFailure||(!!g&&!g.ok&&[408,429,500,502,503,504].includes(g.status));
-var fallbackUsed=false,activeModel=MODEL,txt="";
+var activeModel=MODEL,txt="";
 if(transientGeminiFailure){
   try{if(g&&g.body)await g.body.cancel();}catch(e){}
   if(!env.APINEX_API_KEY){
@@ -662,7 +666,6 @@ if(transientGeminiFailure){
   }
   try{
     txt=await callApinexFallback(systemPrompt,prompt,env.APINEX_API_KEY,AbortSignal.any([request.signal,chatDeadline,AbortSignal.timeout(18000)]));
-    fallbackUsed=true;
     activeModel=APINEX_MODEL;
     console.warn("model_fallback_used",JSON.stringify({from:MODEL,to:APINEX_MODEL,reason:geminiFailure?"network_error":"http_"+g.status}));
   }catch(error){
