@@ -581,6 +581,7 @@ if(!env.GEMINI_API_KEY)return reply({error:"کلید Gemini روی سرور تن
 var b;try{var raw=await request.text();if(raw.length>20000)return reply({error:"درخواست بیش از حد مجاز است."},413);b=JSON.parse(raw);}catch(e){return reply({error:"درخواست معتبر نیست."},400);}
 var q=typeof b.message==="string"?b.message.trim():"";if(!q)return reply({error:"لطفاً پرسش خود را بنویسید."},400);if(q.length>3000)return reply({error:"پرسش بیش از حد طولانی است."},413);
 var startedAt=Date.now();
+var chatDeadline=AbortSignal.timeout(50000);
 try{
 var isMartyr=b.assistant==="leader-martyr";
 var docs;
@@ -596,13 +597,13 @@ var geminiUrl="https://generativelanguage.googleapis.com/v1beta/models/"+MODEL+"
 var geminiPayload=JSON.stringify({systemInstruction:{parts:[{text:isMartyr?RULES+"\n"+MARTYR_RULES:RULES}]},contents:[{role:"user",parts:[{text:prompt}]}],generationConfig:{temperature:0.1,maxOutputTokens:2200,responseMimeType:"application/json",responseSchema:{type:"OBJECT",properties:{answer:{type:"STRING"},insufficient_evidence:{type:"BOOLEAN"},evidence:{type:"ARRAY",items:{type:"OBJECT",properties:{source_id:{type:"STRING"},quote:{type:"STRING"}},required:["source_id","quote"]}},follow_up_questions:{type:"ARRAY",items:{type:"STRING"}}},required:["answer","insufficient_evidence","evidence","follow_up_questions"]}}});
 var geminiHeaders={"x-goog-api-key":env.GEMINI_API_KEY,"Content-Type":"application/json"};
 var geminiFirstAt=Date.now();
-var g=await fetch(geminiUrl,{method:"POST",headers:geminiHeaders,body:geminiPayload,signal:AbortSignal.any([request.signal,AbortSignal.timeout(55000)])});
+var g=await fetch(geminiUrl,{method:"POST",headers:geminiHeaders,body:geminiPayload,signal:AbortSignal.any([request.signal,chatDeadline,AbortSignal.timeout(55000)])});
 if(g.status===503&&Date.now()-geminiFirstAt<12000&&!request.signal.aborted){
   try{if(g.body)await g.body.cancel();}catch(e){}
   await new Promise(function(resolve){setTimeout(resolve,900);});
   if(!request.signal.aborted){
     console.warn("gemini_retry",JSON.stringify({first_status:503,delay_ms:900}));
-    g=await fetch(geminiUrl,{method:"POST",headers:geminiHeaders,body:geminiPayload,signal:AbortSignal.any([request.signal,AbortSignal.timeout(55000)])});
+    g=await fetch(geminiUrl,{method:"POST",headers:geminiHeaders,body:geminiPayload,signal:AbortSignal.any([request.signal,chatDeadline,AbortSignal.timeout(55000)])});
   }
 }
 var gd=await g.json().catch(function(){return{};});if(!g.ok){var er=gd&&gd.error?gd.error:{};var detail=String(er.message||"خطای Gemini").replace(/AIza[0-9A-Za-z_-]+/g,"[REDACTED]").slice(0,300);console.error("Gemini",g.status,detail);return reply({error:"سرویس Gemini پاسخ‌گو نیست.",provider_status:g.status,provider_detail:detail},502);}
@@ -620,5 +621,5 @@ var follow=Array.isArray(result.follow_up_questions)?Array.from(new Set(result.f
 
 
 return reply({answer:answer,references:references,source:refs.join("؛ "),model:MODEL,retrieved_chunks:selected.length,evidence_validated:verified.length>0,question_type:qtype(q),follow_up_questions:follow,assistant:isMartyr?"leader-martyr":"leader-current"});
-}catch(error){console.error("chat_failure",JSON.stringify({duration_ms:Date.now()-startedAt,error:String(error).slice(0,180)}));return reply({error:"دریافت منابع یا ارتباط با سرویس پاسخ‌گویی با مشکل مواجه شد.",detail:String(error).slice(0,180)},502);}
+}catch(error){var timedOut=chatDeadline.aborted&&!request.signal.aborted;console.error("chat_failure",JSON.stringify({duration_ms:Date.now()-startedAt,timed_out:timedOut,error:String(error).slice(0,180)}));return reply({error:timedOut?"زمان پاسخ‌گویی به پایان رسید؛ لطفاً دوباره تلاش کنید.":"دریافت منابع یا ارتباط با سرویس پاسخ‌گویی با مشکل مواجه شد.",detail:timedOut?"chat_deadline_exceeded":String(error).slice(0,180)},timedOut?504:502);}
 }};
