@@ -104,6 +104,11 @@ test("caps the whole chat operation and both Gemini attempts at 50 seconds", () 
   assert.match(source, /timedOut\?504:502/);
 });
 
+test("does not start or continue a Gemini retry after the chat deadline", () => {
+  assert.match(source, /!request\.signal\.aborted&&!chatDeadline\.aborted\)\{/);
+  assert.match(source, /if\(chatDeadline\.aborted&&!request\.signal\.aborted\)throw Error\("chat_deadline_exceeded"\);/);
+});
+
 test("bounds each request and the total discovery operation", () => {
   assert.match(functionSource, /AbortSignal\.timeout\(11000\)/);
   assert.match(functionSource, /AbortSignal\.timeout\(3500\)/);
