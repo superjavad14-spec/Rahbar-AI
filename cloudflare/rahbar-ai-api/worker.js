@@ -598,14 +598,15 @@ var geminiPayload=JSON.stringify({systemInstruction:{parts:[{text:isMartyr?RULES
 var geminiHeaders={"x-goog-api-key":env.GEMINI_API_KEY,"Content-Type":"application/json"};
 var geminiFirstAt=Date.now();
 var g=await fetch(geminiUrl,{method:"POST",headers:geminiHeaders,body:geminiPayload,signal:AbortSignal.any([request.signal,chatDeadline,AbortSignal.timeout(55000)])});
-if(g.status===503&&Date.now()-geminiFirstAt<12000&&!request.signal.aborted){
+if(g.status===503&&Date.now()-geminiFirstAt<12000&&!request.signal.aborted&&!chatDeadline.aborted){
   try{if(g.body)await g.body.cancel();}catch(e){}
   await new Promise(function(resolve){setTimeout(resolve,900);});
-  if(!request.signal.aborted){
+  if(!request.signal.aborted&&!chatDeadline.aborted){
     console.warn("gemini_retry",JSON.stringify({first_status:503,delay_ms:900}));
     g=await fetch(geminiUrl,{method:"POST",headers:geminiHeaders,body:geminiPayload,signal:AbortSignal.any([request.signal,chatDeadline,AbortSignal.timeout(55000)])});
   }
 }
+if(chatDeadline.aborted&&!request.signal.aborted)throw Error("chat_deadline_exceeded");
 var gd=await g.json().catch(function(){return{};});if(!g.ok){var er=gd&&gd.error?gd.error:{};var detail=String(er.message||"خطای Gemini").replace(/AIza[0-9A-Za-z_-]+/g,"[REDACTED]").slice(0,300);console.error("Gemini",g.status,detail);return reply({error:"سرویس Gemini پاسخ‌گو نیست.",provider_status:g.status,provider_detail:detail},502);}
 var ca=gd&&gd.candidates&&gd.candidates[0],co=ca&&ca.content,ps=co&&co.parts,txt=ps?ps.map(function(x){return x.text||"";}).join(""):"";
 var result;try{result=JSON.parse(txt);}catch(e){result=null;}
