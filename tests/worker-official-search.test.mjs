@@ -8,7 +8,7 @@ const end = source.indexOf("\nfunction extractOfficialDiv", start);
 assert.ok(start >= 0 && end > start, "discoverKhameneiUrls must exist in the Worker source");
 const functionSource = source.slice(start, end);
 
-function makeDiscovery(fetchImpl) {
+function makeDiscovery(fetchImpl, initialCookie = "") {
   const factory = new Function(
     "officialKhameneiUrl",
     "extractOfficialSearchUrls",
@@ -32,7 +32,7 @@ function makeDiscovery(fetchImpl) {
     if (html.includes("message-hit")) return ["https://farsi.khamenei.ir/message-content/200"];
     return [];
   };
-  return factory(officialUrl, extract, fetchImpl, AbortSignal, { warn() {} });
+  return factory(officialUrl, extract, fetchImpl, AbortSignal, { warn() {} }, initialCookie);
 }
 
 test("searches the two official categories concurrently and merges their cookies", async () => {
@@ -71,6 +71,21 @@ test("keeps results from the successful category when the other category fails",
   const result = await runtime.discoverKhameneiUrls("نظر کلی");
   assert.equal(result.complete, false);
   assert.deepEqual(result.urls, ["https://farsi.khamenei.ir/message-content/200"]);
+});
+
+test("does not replace a fresh cookie with a stale value from the other search", async () => {
+  const fetchMock = async (url) => {
+    if (url.includes("/service=2,")) {
+      return new Response("speech-hit", {
+        status: 200,
+        headers: { "set-cookie": "session=fresh; Path=/" },
+      });
+    }
+    return new Response("message-hit", { status: 200 });
+  };
+  const runtime = makeDiscovery(fetchMock, "session=stale");
+  await runtime.discoverKhameneiUrls("نظر کلی");
+  assert.equal(runtime.getCookieHeader(), "session=fresh");
 });
 
 test("fails explicitly when both official categories fail", async () => {
