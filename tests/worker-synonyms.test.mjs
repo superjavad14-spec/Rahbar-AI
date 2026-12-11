@@ -3,10 +3,10 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 
 const source = await readFile(new URL("../cloudflare/rahbar-ai-api/worker.js", import.meta.url), "utf8");
-const match = source.match(/const SYN=(\\{[\\s\\S]*?\\});/);
+const match = source.match(/const SYN=(\{[\s\S]*?\});/);
 assert.ok(match, "SYN synonym map must exist in the Worker source");
 
-const entries = [...match[1].matchAll(/"([^"]+)"\\s*:\\s*\\[([^\\]]*)\\]/g)];
+const entries = [...match[1].matchAll(/"([^"]+)"\s*:\s*\[([^\]]*)\]/g)];
 const keys = entries.map((entry) => entry[1]);
 const map = Object.fromEntries(entries.map((entry) => [
   entry[1],
