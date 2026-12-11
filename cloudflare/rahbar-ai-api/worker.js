@@ -163,6 +163,8 @@ async function handleEitaaMe(request,env){
 
 const SOURCE_URL="https://raw.githubusercontent.com/superjavad14-spec/Rahbar-AI/main/Data/sources.json";
 const MODEL="gemini-3.1-flash-lite";
+const APINEX_MODEL="free/glm-5.3-flash";
+const APINEX_CHAT_URL="https://api.apinex.bond/v1/chat/completions";
 const SUPABASE_URL="https://wsafucfmfcxgujicggiy.supabase.co";
 const FEEDBACK_WINDOW_DAYS=30;
 let feedbackCache=null,feedbackCacheAt=0;
@@ -453,6 +455,42 @@ async function getDocs(){if(cache&&Date.now()-cacheAt<300000)return cache;var st
 function search(q,docs){var query=Array.from(new Set(tok(q))),expanded=new Map(),vocab=new Set();docs.forEach(function(d){tok(d.title+" "+d.text).forEach(function(t){vocab.add(t);});});function add(t,w){tok(t).forEach(function(x){expanded.set(x,Math.max(expanded.get(x)||0,w));});}query.forEach(function(t){add(t,1);(SYN[t]||[]).forEach(function(x){add(x,0.42);});if(t.length>=5){var best="",bd=3;vocab.forEach(function(v){if(v===t||Math.abs(v.length-t.length)>1)return;var n=dist(t,v);if(n<bd){bd=n;best=v;}});if(best&&bd<=2)add(best,0.3);}});var rows=[];docs.forEach(function(d){var text=tok(d.text),title=tok(d.title),freq=new Map();text.forEach(function(t){freq.set(t,(freq.get(t)||0)+1);});var score=0,hits=0;expanded.forEach(function(w,t){var f=freq.get(t)||0,th=title.indexOf(t)>=0;if(!f&&!th)return;if(w===1)hits++;score+=w*(Math.log(1+docs.length/(1+f+Number(th)*3)))*(Math.min(f,4)+Number(th)*3);});score*=0.7+0.3*hits/Math.max(1,query.length);if(score>0.15)rows.push({doc:d,score:score});});if(/آخرین|جدیدترین|اخیر/.test(norm(q))){var ds=rows.map(function(x){return x.doc.date;}).filter(Boolean),lo=ds.length?Math.min.apply(null,ds):0,hi=ds.length?Math.max.apply(null,ds):0;if(hi>lo)rows.forEach(function(x){if(x.doc.date)x.score*=1+0.2*(x.doc.date-lo)/(hi-lo);});}rows.sort(function(a,b){return b.score-a.score;});var out=[],counts=new Map();for(var i=0;i<rows.length;i++){var d=rows[i].doc,n=counts.get(d.title)||0;if(n>=3)continue;out.push(d);counts.set(d.title,n+1);if(out.length>=10)break;}return out;}
 function qtype(q){var s=norm(q);if(/تعریف|چیست|یعنی چه/.test(s))return"تعریف";if(/مقایسه|تفاوت|فرق/.test(s))return"مقایسه";if(/آخرین|جدیدترین|اخیر/.test(s))return"آخرین موضع";if(/تاریخچه|روند|سیر تاریخی/.test(s))return"تاریخی";if(/نظر|دیدگاه|موضع|موافق|مخالف/.test(s))return"دیدگاه و موضع";if(/خلاصه|چکیده/.test(s))return"خلاصه";return"پرسش عمومی";}
 function validQuote(q,t){var a=norm(q),b=norm(t);if(a.length<28)return false;if(b.indexOf(a)>=0)return true;var ts=tok(a),set=new Set(tok(b)),n=0;ts.forEach(function(x){if(set.has(x))n++;});return ts.length>=6&&n/ts.length>=0.92;}
+async function callApinexFallback(systemPrompt,prompt,apiKey,signal){
+  if(typeof apiKey!=="string"||!apiKey.trim())throw Error("apinex_key_missing");
+  const response=await fetch(APINEX_CHAT_URL,{
+    method:"POST",
+    headers:{
+      "Authorization":"Bearer "+apiKey,
+      "Content-Type":"application/json",
+      "Accept":"application/json"
+    },
+    body:JSON.stringify({
+      model:APINEX_MODEL,
+      messages:[
+        {role:"system",content:systemPrompt},
+        {role:"user",content:prompt}
+      ],
+      temperature:0.1,
+      max_tokens:2200
+    }),
+    signal:signal
+  });
+  const data=await response.json().catch(function(){return {};});
+  if(!response.ok)throw Error("apinex_http_"+response.status);
+  const message=data&&data.choices&&data.choices[0]&&data.choices[0].message;
+  const raw=message&&message.content;
+  const text=typeof raw==="string"?raw:Array.isArray(raw)?raw.map(function(part){return part&&typeof part.text==="string"?part.text:"";}).join(""):"";
+  if(!text.trim())throw Error("apinex_empty_response");
+  return text.trim();
+}
+function parseModelJson(text){
+  const raw=String(text||"").trim().replace(/^\s*```(?:json)?\s*/i,"").replace(/\s*```\s*$/,"");
+  try{return JSON.parse(raw);}catch(error){
+    const first=raw.indexOf("{"),last=raw.lastIndexOf("}");
+    if(first>=0&&last>first)return JSON.parse(raw.slice(first,last+1));
+    throw error;
+  }
+}
 function historyOf(v){if(!Array.isArray(v))return"";return v.slice(-6).map(function(x){if(!x||typeof x.content!=="string")return"";var r=x.role==="assistant"?"دستیار":x.role==="user"?"کاربر":"";if(!r)return"";return r+": "+x.content.slice(0,900);}).join("\n").slice(0,4200);}
 const RULES=[
 "تو دستیار پژوهشی فارسی‌زبان هستی.",
