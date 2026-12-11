@@ -1,0 +1,25 @@
+name: Worker source tests
+
+on:
+  pull_request:
+    paths:
+      - "cloudflare/rahbar-ai-api/worker.js"
+      - "tests/**"
+      - ".github/workflows/worker-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  worker-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run Worker source regression tests
+        run: node --test tests/worker-synonyms.test.mjs
