@@ -22,4 +22,4 @@ jobs:
         with:
           node-version: 22
       - name: Run Worker source regression tests
-        run: node --test tests/worker-synonyms.test.mjs
+        run: node --test tests/*.test.mjs
