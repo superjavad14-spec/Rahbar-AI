@@ -15,6 +15,13 @@ const discoverySource = source.slice(discoveryStart, discoveryEnd);
 const supportSource = source.slice(supportStart, supportEnd);
 
 function makeDiscovery(fetchImpl, initialCookie = "") {
+  const body = [
+    "let martyrSiteCookieHeader = initialCookie || '';",
+    supportSource,
+    helperSource,
+    discoverySource,
+    "return { discoverKhameneiUrls, officialSearchQueries, getCookieHeader: () => martyrSiteCookieHeader };"
+  ].join("\n");
   const factory = new Function(
     "officialKhameneiUrl",
     "extractOfficialSearchUrls",
@@ -22,11 +29,7 @@ function makeDiscovery(fetchImpl, initialCookie = "") {
     "AbortSignal",
     "console",
     "initialCookie",
-    "let martyrSiteCookieHeader = initialCookie || '';"\n" +
-      supportSource + ""\n" +
-      helperSource + ""\n" +
-      discoverySource +
-      ""\nreturn { discoverKhameneiUrls, officialSearchQueries, getCookieHeader: () => martyrSiteCookieHeader };"
+    body
   );
   const officialUrl = (value) => {
     try {
@@ -81,7 +84,7 @@ test("searches the exact wording first and expands only when fewer than eight pa
   const result = await runtime.discoverKhameneiUrls("نظر کلی");
   assert.equal(result.complete, true);
   assert.equal(result.query_count, 3);
-  assert.equal(maximumActive, 6, "the three query variants and two official categories should run concurrently");
+  assert.equal(maximumActive, 4, "expanded queries should run concurrently across both official categories");
   assert.ok(decodeURIComponent(requested[0]).includes("/search/نظر+کلی/"), "the original wording is searched first");
   assert.deepEqual(result.urls, [
     "https://farsi.khamenei.ir/speech-content/100",
