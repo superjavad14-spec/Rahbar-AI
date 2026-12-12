@@ -1,6 +1,11 @@
 name: Worker source tests
 
 on:
+  push:
+    paths:
+      - "cloudflare/rahbar-ai-api/worker.js"
+      - "tests/**"
+      - ".github/workflows/worker-tests.yml"
   pull_request:
     paths:
       - "cloudflare/rahbar-ai-api/worker.js"
