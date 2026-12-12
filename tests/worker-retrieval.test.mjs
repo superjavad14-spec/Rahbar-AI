@@ -31,3 +31,8 @@ test("rejects short or unsupported quotations", () => {
   assert.equal(runtime.validQuote("وحدت ملی", "وحدت ملی مهم است."), false);
   assert.equal(runtime.validQuote("عدالت اجتماعی و اقتصادی در اولویت است.", "متن دیگری درباره اقتصاد."), false);
 });
+
+test("preserves Persian hamza in common words used by official documents", () => {
+  assert.equal(runtime.norm("مسئولان"), "مسئولان");
+  assert.equal(runtime.norm("مسئله"), "مسئله");
+});
