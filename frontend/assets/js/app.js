@@ -100,6 +100,7 @@ const dom = {
   enterLeaderAssistant: $('enter-leader-assistant'),
   enterMartyrAssistant: $('enter-martyr-assistant'),
   startTitle: $('start-title'),
+  martyrTag: $('martyr-experimental-tag'),
   heroMission: $('hero-mission'),
   readyGrid: $('ready-grid'),
   body: document.body,
@@ -482,10 +483,10 @@ function buildAssistantActions(msg) {
 
 function setFeedback(msg, kind, reason, details) {
   msg.feedback = kind;
-  if (kind === 'down' && reason) {
-    msg.feedbackReason = reason;
-    msg.feedbackDetails = details || '';
-    void sendNegativeFeedback(msg, reason, msg.feedbackDetails);
+  if (kind === 'up' || (kind === 'down' && reason)) {
+    msg.feedbackReason = kind === 'down' ? reason : null;
+    msg.feedbackDetails = kind === 'down' ? (details || '') : '';
+    void sendFeedback(msg, kind, msg.feedbackReason, msg.feedbackDetails);
   }
   const root = msg.el;
   if (!root) return;
@@ -511,7 +512,7 @@ function getQuestionForAssistant(message) {
   return '';
 }
 
-async function sendNegativeFeedback(message, reason, details) {
+async function sendFeedback(message, rating, reason, details) {
   const question = getQuestionForAssistant(message);
   if (!question || !message.content) {
     toast('error', 'متن پرسش یا پاسخ برای ثبت بازخورد پیدا نشد.');
@@ -521,23 +522,24 @@ async function sendNegativeFeedback(message, reason, details) {
   try {
     const response = await fetch(CONFIG.API_BASE + '/api/feedback', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
       credentials: 'omit',
       body: JSON.stringify({
         feedback_id: message.feedbackId,
-        reason: reason,
-        details: String(details || '').slice(0, 800),
+        rating: rating,
+        reason: rating === 'down' ? reason : null,
+        details: rating === 'down' ? String(details || '').slice(0, 800) : '',
         question: String(question).slice(0, 2000),
         answer_excerpt: String(message.content).slice(0, 2500),
         model: message.model || 'gemini-3.1-flash-lite'
       })
     });
     let result = null;
-    try { result = await response.json(); } catch (e) { /* response may be empty */ }
+    try { result = await response.json(); } catch (e) { /* پاسخ غیر JSON */ }
     if (!response.ok || !result || result.stored !== true) {
       throw new Error((result && result.error) || 'سرور بازخورد را ذخیره نکرد.');
     }
-    toast('success', 'بازخورد شما برای بهبود کیفیت پاسخ‌ها ذخیره شد.');
+    toast('success', rating === 'up' ? 'رأی مثبت شما ثبت شد.' : 'بازخورد شما برای بهبود کیفیت پاسخ‌ها ذخیره شد.');
     return true;
   } catch (error) {
     toast('error', (error && error.message) || 'ارسال بازخورد ناموفق بود. دوباره تلاش کنید.');
@@ -1186,6 +1188,7 @@ function showAssistantView(assistantId) {
   }
   const isMartyr = state.activeAssistant === 'leader-martyr';
   if (dom.startTitle) dom.startTitle.textContent = isMartyr ? 'خط فکری رهبر شهید' : 'خط فکری رهبر انقلاب';
+  if (dom.martyrTag) dom.martyrTag.hidden = !isMartyr;
   if (dom.heroMission) dom.heroMission.textContent = isMartyr
     ? 'دستیار پژوهشی مستقل با جست‌وجوی زنده در آرشیو رسمی khamenei.ir؛ پاسخ‌ها فقط بر پایه صفحات رسمی و قابل بررسی ارائه می‌شوند.'
     : 'دستیار پژوهشی فارسی برای گفت‌وگو بر پایه منابع گردآوری‌شده؛ پاسخ‌ها مستند به همان اسناد ارائه می‌شوند.';
