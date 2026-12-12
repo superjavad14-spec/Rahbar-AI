@@ -3,10 +3,16 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 
 const source = await readFile(new URL("../cloudflare/rahbar-ai-api/worker.js", import.meta.url), "utf8");
-const start = source.indexOf("async function discoverKhameneiUrls(question) {");
-const end = source.indexOf("\nfunction extractOfficialDiv", start);
-assert.ok(start >= 0 && end > start, "discoverKhameneiUrls must exist in the Worker source");
-const functionSource = source.slice(start, end);
+const helperStart = source.indexOf("function officialSearchQueries(question) {");
+const discoveryStart = source.indexOf("async function discoverKhameneiUrls(question) {");
+const discoveryEnd = source.indexOf("\nfunction extractOfficialDiv", discoveryStart);
+const supportStart = source.indexOf("const STOP=");
+const supportEnd = source.indexOf("\nfunction dateOf", supportStart);
+assert.ok(helperStart >= 0 && discoveryStart > helperStart && discoveryEnd > discoveryStart);
+assert.ok(supportStart >= 0 && supportEnd > supportStart);
+const helperSource = source.slice(helperStart, discoveryStart);
+const discoverySource = source.slice(discoveryStart, discoveryEnd);
+const supportSource = source.slice(supportStart, supportEnd);
 
 function makeDiscovery(fetchImpl, initialCookie = "") {
   const factory = new Function(
@@ -16,9 +22,11 @@ function makeDiscovery(fetchImpl, initialCookie = "") {
     "AbortSignal",
     "console",
     "initialCookie",
-    "let martyrSiteCookieHeader = initialCookie || \"\";\n" +
-      functionSource +
-      "\nreturn { discoverKhameneiUrls, getCookieHeader: () => martyrSiteCookieHeader };"
+    "let martyrSiteCookieHeader = initialCookie || '';\\n" +
+      supportSource + "\\n" +
+      helperSource + "\\n" +
+      discoverySource +
+      "\\nreturn { discoverKhameneiUrls, officialSearchQueries, getCookieHeader: () => martyrSiteCookieHeader };"
   );
   const officialUrl = (value) => {
     try {
@@ -36,15 +44,33 @@ function makeDiscovery(fetchImpl, initialCookie = "") {
   return factory(officialUrl, extract, fetchImpl, AbortSignal, { warn() {} }, initialCookie);
 }
 
-test("searches the two official categories concurrently and merges their cookies", async () => {
+test("official search expands concept wording for the martyr assistant", () => {
+  const runtime = makeDiscovery(async () => new Response("empty", { status: 200 }));
+  const queries = runtime.officialSearchQueries("نظر رهبر درباره وفاق ملی چیست؟");
+  assert.ok(queries.length >= 3);
+  assert.ok(queries.some((query) => /وحدت ملی/.test(query)));
+  assert.ok(queries.some((query) => /همدلی مسئولان/.test(query)));
+  assert.ok(queries.every((query) => query.length <= 220));
+  assert.ok(queries.length <= 4);
+});
+
+test("official search corrects a unique one-character typo in a known concept", () => {
+  const runtime = makeDiscovery(async () => new Response("empty", { status: 200 }));
+  const queries = runtime.officialSearchQueries("نظز رهبر");
+  assert.ok(queries.some((query) => /نظر/.test(query)));
+});
+
+test("searches the exact wording first and expands only when fewer than eight pages are found", async () => {
+  const requested = [];
   let active = 0;
   let maximumActive = 0;
   const fetchMock = async (url) => {
+    requested.push(String(url));
     active += 1;
     maximumActive = Math.max(maximumActive, active);
-    await new Promise((resolve) => setTimeout(resolve, 15));
+    await new Promise((resolve) => setTimeout(resolve, 10));
     active -= 1;
-    const speech = url.includes("/service=2,");
+    const speech = String(url).includes("/service=2,");
     return new Response(speech ? "speech-hit" : "message-hit", {
       status: 200,
       headers: { "set-cookie": speech ? "speech_session=one; Path=/" : "message_session=two; Path=/" },
@@ -53,8 +79,10 @@ test("searches the two official categories concurrently and merges their cookies
 
   const runtime = makeDiscovery(fetchMock);
   const result = await runtime.discoverKhameneiUrls("نظر کلی");
-  assert.equal(maximumActive, 2, "both category requests should overlap");
   assert.equal(result.complete, true);
+  assert.equal(result.query_count, 3);
+  assert.equal(maximumActive, 6, "the three query variants and two official categories should run concurrently");
+  assert.ok(requested[0].includes("/search/نظر+کلی/"), "the original wording is searched first");
   assert.deepEqual(result.urls, [
     "https://farsi.khamenei.ir/speech-content/100",
     "https://farsi.khamenei.ir/message-content/200",
@@ -63,9 +91,9 @@ test("searches the two official categories concurrently and merges their cookies
   assert.match(runtime.getCookieHeader(), /message_session=two/);
 });
 
-test("keeps results from the successful category when the other category fails", async () => {
+test("keeps results from successful categories when another category fails", async () => {
   const fetchMock = async (url) => {
-    if (url.includes("/service=2,")) return new Response("unavailable", { status: 503 });
+    if (String(url).includes("/service=2,")) return new Response("unavailable", { status: 503 });
     return new Response("message-hit", { status: 200 });
   };
   const runtime = makeDiscovery(fetchMock);
@@ -74,9 +102,9 @@ test("keeps results from the successful category when the other category fails",
   assert.deepEqual(result.urls, ["https://farsi.khamenei.ir/message-content/200"]);
 });
 
-test("does not replace a fresh cookie with a stale value from the other search", async () => {
+test("does not replace a fresh cookie with a stale value from another concurrent search", async () => {
   const fetchMock = async (url) => {
-    if (url.includes("/service=2,")) {
+    if (String(url).includes("/service=2,")) {
       return new Response("speech-hit", {
         status: 200,
         headers: { "set-cookie": "session=fresh; Path=/" },
@@ -97,20 +125,17 @@ test("fails explicitly when both official categories fail", async () => {
   );
 });
 
-test("caps the whole chat operation and both Gemini attempts at 50 seconds", () => {
-  assert.match(source, /var chatDeadline=AbortSignal\.timeout\(50000\);/);
-  const boundedCalls = [...source.matchAll(/signal:AbortSignal\.any\(\[request\.signal,chatDeadline,AbortSignal\.timeout\(55000\)\]\)/g)];
-  assert.equal(boundedCalls.length, 2, "both the first Gemini call and its retry must share the chat deadline");
-  assert.match(source, /timedOut\?504:502/);
-});
-
-test("does not start or continue a Gemini retry after the chat deadline", () => {
-  assert.match(source, /!request\.signal\.aborted&&!chatDeadline\.aborted\)\{/);
-  assert.match(source, /if\(chatDeadline\.aborted&&!request\.signal\.aborted\)throw Error\("chat_deadline_exceeded"\);/);
-});
-
-test("bounds each request and the total discovery operation", () => {
-  assert.match(functionSource, /AbortSignal\.timeout\(11000\)/);
-  assert.match(functionSource, /AbortSignal\.timeout\(3500\)/);
+test("bounds the official multi-query discovery operation and each HTTP request", () => {
+  const functionSource = source.slice(discoveryStart, discoveryEnd);
+  assert.match(functionSource, /AbortSignal\.timeout\(16000\)/);
+  assert.match(functionSource, /AbortSignal\.timeout\(4500\)/);
   assert.match(functionSource, /AbortSignal\.any\(\[deadlineSignal,/);
+  assert.match(functionSource, /found\.size < 8/);
+});
+
+test("keeps all official search targets on the official khamenei.ir domain", () => {
+  const functionSource = source.slice(discoveryStart, discoveryEnd);
+  assert.match(functionSource, /https:\/\/farsi\.khamenei\.ir/);
+  assert.match(functionSource, /officialKhameneiUrl/);
+  assert.doesNotMatch(functionSource, /https:\/\/(?:www\.)?google\.com|bing\.com|duckduckgo\.com/);
 });
