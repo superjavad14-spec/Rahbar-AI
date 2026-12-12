@@ -318,3 +318,22 @@ body.is-busy .ready-chip,body.is-busy .followup-btn{opacity:.5;pointer-events:no
   .assistant-enter{width:100%;min-height:42px}
   .assistant-card-icon{width:42px;height:42px}
 }
+
+
+/* برچسب آزمایشی ویژه دستیار خط فکری رهبر شهید */
+.assistant-experimental-tag{
+  display:inline-flex;
+  align-items:center;
+  vertical-align:middle;
+  margin-inline-start:8px;
+  padding:2px 9px;
+  border:1px solid var(--line);
+  border-radius:999px;
+  background:var(--glass-2);
+  color:var(--muted);
+  font-size:10px;
+  font-weight:700;
+  line-height:1.7;
+  white-space:nowrap;
+}
+.hero-title + .assistant-experimental-tag{margin-top:7px}
