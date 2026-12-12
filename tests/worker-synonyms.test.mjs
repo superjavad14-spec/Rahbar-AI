@@ -22,3 +22,15 @@ test("national synonyms retain both وفاق and country expansions", () => {
   assert.ok(map["ملی"]?.includes("کشور"));
   assert.ok(map["ملی"]?.includes("ملت"));
 });
+
+test("leader and government questions expand to related documented terms", () => {
+  assert.ok(map["امام"]?.includes("ولی عصر"));
+  assert.ok(map["زمان"]?.includes("امام زمان"));
+  assert.ok(map["سیزدهم"]?.includes("رئیسی"));
+  assert.ok(map["چهاردهم"]?.includes("پزشکیان"));
+});
+
+test("feedback guidance activates with the first small batch of reports", () => {
+  assert.match(source, /if\(total>=3\)\{/);
+  assert.match(source, /if\(count>=1&&count\/total>=0\.2\)lines\.push/);
+});
