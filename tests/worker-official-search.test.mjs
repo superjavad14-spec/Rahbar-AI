@@ -83,8 +83,8 @@ test("searches the exact wording first and expands only when fewer than eight pa
   const runtime = makeDiscovery(fetchMock);
   const result = await runtime.discoverKhameneiUrls("نظر کلی");
   assert.equal(result.complete, true);
-  assert.equal(result.query_count, 3);
-  assert.equal(maximumActive, 4, "expanded queries should run concurrently across both official categories");
+  assert.equal(result.query_count, 4);
+  assert.equal(maximumActive, 6, "expanded queries should run concurrently across both official categories");
   assert.ok(decodeURIComponent(requested[0]).includes("/search/نظر+کلی/"), "the original wording is searched first");
   assert.deepEqual(result.urls, [
     "https://farsi.khamenei.ir/speech-content/100",

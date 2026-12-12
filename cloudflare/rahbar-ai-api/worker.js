@@ -264,9 +264,16 @@ function officialSearchQueries(question) {
   add(base);
 
   // Correct a single-character typo when it uniquely matches a known concept term.
+  const commonTypos = {
+    "نظز":"نظر", "نطر":"نظر", "وفاک":"وفاق", "وحدط":"وحدت",
+    "سول":"سوال", "مسعله":"مسئله", "مسلئه":"مسئله",
+    "اسقلال":"استقلال", "استقلا":"استقلال", "عدالتت":"عدالت",
+    "قتصاد":"اقتصاد", "مظلب":"مطلب"
+  };
   const synonymKeys = Object.keys(SYN).filter(function (key) { return key.length >= 3; });
   const corrected = base.map(function (token) {
-    if (SYN[token]) return token;
+    if (commonTypos[token]) return commonTypos[token];
+    if (SYN[token] || token.length < 4) return token;
     const nearby = synonymKeys.filter(function (key) {
       return Math.abs(key.length - token.length) <= 1 && dist(token, key) === 1;
     });
