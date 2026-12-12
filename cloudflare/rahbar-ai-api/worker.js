@@ -178,7 +178,7 @@ const FEEDBACK_GUIDANCE={
 
 let cache=null,cacheAt=0;
 const STOP=new Set("از به با در که را و یا برای این آن یک های است هستند بود شده شود می کند درباره میان روی تا اگر اما نیز هم هر چه کدام چگونه چرا آیا خود آنها همان".split(" "));
-const SYN={"مذاکره":["مذاکرات","گفتگو","گفت و گو","رایزنی","تفاهم","توافق","تفاهمنامه"],"مذاکرات":["مذاکره","گفتگو","تفاهمنامه","توافق"],"نظر":["دیدگاه","موضع","نگاه","رویکرد"],"دیدگاه":["نظر","موضع","رویکرد"],"وفاق":["وحدت","وحدت ملی","وحدت کلمه","همدلی","همدلی مسئولان","انسجام","انسجام ملی","اتحاد","اتحاد ملی","همگرایی","همگرایی ملی","همکاری","همکاری قوا","همکاری دولت و ملت","همراهی","تفاهم","تعامل","همبستگی اجتماعی"],"ملی":["وفاق ملی","وحدت ملی","انسجام ملی","اتحاد ملی","همگرایی ملی","همبستگی ملی","کشور","ملت","عمومی"],"وحدت":["وفاق","همدلی","انسجام","اتحاد","همگرایی","همکاری"],"همدلی":["وفاق","وحدت","همراهی","همکاری","انسجام"],"انسجام":["وفاق","وحدت","همدلی","اتحاد"],"اتحاد":["وفاق","وحدت","همدلی","انسجام"],"همکاری":["وفاق","وحدت","همدلی","تعامل","همراهی"],"همگرایی":["وفاق","وحدت","همدلی","انسجام"],"رهبر":["رهبری","انقلاب"],"نخبه":["نخبگان","استعداد"],"نخبگان":["نخبه","استعداد"],"آمریکا":["امریکا","ایالات متحده"],"نمودار":["چارت","شکل","تصویر"],"خلاصه":["چکیده","جمع بندی"]};
+const SYN={"مذاکره":["مذاکرات","گفتگو","گفت و گو","رایزنی","تفاهم","توافق","تفاهمنامه"],"مذاکرات":["مذاکره","گفتگو","تفاهمنامه","توافق"],"نظر":["دیدگاه","موضع","نگاه","رویکرد"],"دیدگاه":["نظر","موضع","رویکرد"],"وفاق":["وحدت","وحدت ملی","وحدت کلمه","همدلی","همدلی مسئولان","انسجام","انسجام ملی","اتحاد","اتحاد ملی","همگرایی","همگرایی ملی","همکاری","همکاری قوا","همکاری دولت و ملت","همراهی","تفاهم","تعامل","همبستگی اجتماعی"],"ملی":["وفاق ملی","وحدت ملی","انسجام ملی","اتحاد ملی","همگرایی ملی","همبستگی ملی","کشور","ملت","عمومی"],"وحدت":["وفاق","همدلی","انسجام","اتحاد","همگرایی","همکاری"],"همدلی":["وفاق","وحدت","همراهی","همکاری","انسجام"],"انسجام":["وفاق","وحدت","همدلی","اتحاد"],"اتحاد":["وفاق","وحدت","همدلی","انسجام"],"همکاری":["وفاق","وحدت","همدلی","تعامل","همراهی"],"همگرایی":["وفاق","وحدت","همدلی","انسجام"],"رهبر":["رهبری","انقلاب"],"نخبه":["نخبگان","استعداد"],"نخبگان":["نخبه","استعداد"],"آمریکا":["امریکا","ایالات متحده"],"نمودار":["چارت","شکل","تصویر"],"خلاصه":["چکیده","جمع بندی"],"امام":["امام زمان","ولی عصر","ولیعصر"],"زمان":["امام زمان","ولی عصر"],"پایان":["والسلام","دعای پایانی","طلب شفاعت","عنایت حضرت ولی عصر"],"سیزدهم":["دولت سیزدهم","دولت رئیسی","ابراهیم رئیسی","رئیسی"],"چهاردهم":["دولت چهاردهم","مسعود پزشکیان","پزشکیان"],"دولت":["دولت سیزدهم","دولت چهاردهم","دولت رئیسی","دولت پزشکیان","رئیس جمهور","ریاست جمهوری"],"رئیسی":["رئیس جمهور شهید","دولت سیزدهم","ابراهیم رئیسی"],"پزشکیان":["دولت چهاردهم","رئیس جمهور"]};
 function digits(s){return String(s||"").replace(/[۰-۹٠-٩]/g,function(c){var n="۰۱۲۳۴۵۶۷۸۹".indexOf(c);if(n<0)n="٠١٢٣٤٥٦٧٨٩".indexOf(c);return n<0?c:String(n);});}
 function norm(s){return digits(String(s||"").toLowerCase()).replace(/[يى]/g,"ی").replace(/ك/g,"ک").replace(/[ۀة]/g,"ه").replace(/[إأٱ]/g,"ا").replace(/ؤ/g,"و").replace(/ئ/g,"ی").replace(/[\u064B-\u065F\u0670\u0640]/g,"").replace(/[‌\u200c]/g," ").replace(/[^\u0600-\u06FFa-z0-9\s]/g," ").replace(/\s+/g," ").trim();}
 function tok(s){return norm(s).split(" ").filter(function(x){return x.length>1&&!STOP.has(x);});}
@@ -452,7 +452,34 @@ async function getKhameneiDocs(question) {
 }
 
 async function getDocs(){if(cache&&Date.now()-cacheAt<300000)return cache;var stale=cache;try{var r=await fetch(SOURCE_URL,{signal:AbortSignal.timeout(8000),cf:{cacheTtl:300,cacheEverything:true}});if(!r.ok)throw Error("منابع بارگذاری نشدند: "+r.status);var j=await r.json();if(!Array.isArray(j.sources))throw Error("ساختار منابع نامعتبر است");var fresh=j.sources.filter(function(x){return x&&x.text;}).map(function(x){return{title:String(x.title||"سند بدون عنوان"),type:String(x.type||"سند"),text:String(x.text),date:dateOf(String(x.title||"")+" "+String(x.text||""))};});if(!fresh.length)throw Error("فهرست منابع خالی است");cache=fresh;cacheAt=Date.now();return cache;}catch(e){if(stale&&stale.length){console.error("source_fetch_failed_using_stale_cache",String(e).slice(0,160));return stale;}throw e;}}
-function search(q,docs){var query=Array.from(new Set(tok(q))),expanded=new Map(),vocab=new Set();docs.forEach(function(d){tok(d.title+" "+d.text).forEach(function(t){vocab.add(t);});});function add(t,w){tok(t).forEach(function(x){expanded.set(x,Math.max(expanded.get(x)||0,w));});}query.forEach(function(t){add(t,1);(SYN[t]||[]).forEach(function(x){add(x,0.42);});if(t.length>=5){var best="",bd=3;vocab.forEach(function(v){if(v===t||Math.abs(v.length-t.length)>1)return;var n=dist(t,v);if(n<bd){bd=n;best=v;}});if(best&&bd<=2)add(best,0.3);}});var rows=[];docs.forEach(function(d){var text=tok(d.text),title=tok(d.title),freq=new Map();text.forEach(function(t){freq.set(t,(freq.get(t)||0)+1);});var score=0,hits=0;expanded.forEach(function(w,t){var f=freq.get(t)||0,th=title.indexOf(t)>=0;if(!f&&!th)return;if(w===1)hits++;score+=w*(Math.log(1+docs.length/(1+f+Number(th)*3)))*(Math.min(f,4)+Number(th)*3);});score*=0.7+0.3*hits/Math.max(1,query.length);if(score>0.15)rows.push({doc:d,score:score});});if(/آخرین|جدیدترین|اخیر/.test(norm(q))){var ds=rows.map(function(x){return x.doc.date;}).filter(Boolean),lo=ds.length?Math.min.apply(null,ds):0,hi=ds.length?Math.max.apply(null,ds):0;if(hi>lo)rows.forEach(function(x){if(x.doc.date)x.score*=1+0.2*(x.doc.date-lo)/(hi-lo);});}rows.sort(function(a,b){return b.score-a.score;});var out=[],counts=new Map();for(var i=0;i<rows.length;i++){var d=rows[i].doc,n=counts.get(d.title)||0;if(n>=3)continue;out.push(d);counts.set(d.title,n+1);if(out.length>=10)break;}return out;}
+function search(q,docs){
+ var query=Array.from(new Set(tok(q))),expanded=new Map(),vocab=new Set(),normalized=norm(q);
+ docs.forEach(function(d){tok(d.title+" "+d.text).forEach(function(t){vocab.add(t);});});
+ function add(t,w){tok(t).forEach(function(x){expanded.set(x,Math.max(expanded.get(x)||0,w));});}
+ query.forEach(function(t){
+  add(t,1);
+  (SYN[t]||[]).forEach(function(x){add(x,0.42);});
+  if(t.length>=5){var best="",bd=3;vocab.forEach(function(v){if(v===t||Math.abs(v.length-t.length)>1)return;var n=dist(t,v);if(n<bd){bd=n;best=v;}});if(best&&bd<=2)add(best,0.3);}
+ });
+ if(/امام زمان|ولی عصر|حضرت ولی/.test(normalized)){add("ولی عصر",0.9);add("فرجه",0.55);add("دعای خیر",0.4);add("طلب شفاعت",0.45);}
+ if(/پایان|آخر پیام|پایان بند/.test(normalized)){add("والسلام",0.45);add("طلب شفاعت",0.4);add("دعای پایانی",0.4);}
+ if(/دولت سیزدهم|سیزدهم/.test(normalized)){add("رئیسی",0.8);add("ابراهیم رئیسی",0.65);add("دولت رئیسی",0.75);}
+ if(/دولت چهاردهم|چهاردهم/.test(normalized)){add("پزشکیان",0.8);add("مسعود پزشکیان",0.65);add("دولت پزشکیان",0.75);}
+ var rows=[];
+ docs.forEach(function(d){
+  var text=tok(d.text),title=tok(d.title),freq=new Map();
+  text.forEach(function(t){freq.set(t,(freq.get(t)||0)+1);});
+  var score=0,hits=0;
+  expanded.forEach(function(w,t){var f=freq.get(t)||0,th=title.indexOf(t)>=0;if(!f&&!th)return;if(w===1)hits++;score+=w*(Math.log(1+docs.length/(1+f+Number(th)*3)))*(Math.min(f,4)+Number(th)*3);});
+  score*=0.7+0.3*hits/Math.max(1,query.length);
+  if(score>0.15)rows.push({doc:d,score:score});
+ });
+ if(/آخرین|جدیدترین|اخیر/.test(normalized)){var ds=rows.map(function(x){return x.doc.date;}).filter(Boolean),lo=ds.length?Math.min.apply(null,ds):0,hi=ds.length?Math.max.apply(null,ds):0;if(hi>lo)rows.forEach(function(x){if(x.doc.date)x.score*=1+0.2*(x.doc.date-lo)/(hi-lo);});}
+ rows.sort(function(a,b){return b.score-a.score;});
+ var out=[],counts=new Map();
+ for(var i=0;i<rows.length;i++){var d=rows[i].doc,n=counts.get(d.title)||0;if(n>=4)continue;out.push(d);counts.set(d.title,n+1);if(out.length>=12)break;}
+ return out;
+}
 function qtype(q){var s=norm(q);if(/تعریف|چیست|یعنی چه/.test(s))return"تعریف";if(/مقایسه|تفاوت|فرق/.test(s))return"مقایسه";if(/آخرین|جدیدترین|اخیر/.test(s))return"آخرین موضع";if(/تاریخچه|روند|سیر تاریخی/.test(s))return"تاریخی";if(/نظر|دیدگاه|موضع|موافق|مخالف/.test(s))return"دیدگاه و موضع";if(/خلاصه|چکیده/.test(s))return"خلاصه";return"پرسش عمومی";}
 function validQuote(q,t){var a=norm(q),b=norm(t);if(a.length<28)return false;if(b.indexOf(a)>=0)return true;var ts=tok(a),set=new Set(tok(b)),n=0;ts.forEach(function(x){if(set.has(x))n++;});return ts.length>=6&&n/ts.length>=0.92;}
 async function callApinexFallback(systemPrompt,prompt,apiKey,signal){
@@ -502,6 +529,9 @@ const RULES=[
 "سخن صریح منبع، توضیح ساده و استنباط را جدا کن. استنباط را با عبارت «از این عبارت می‌توان برداشت کرد» مشخص کن.",
 "شروط و قیدهای مهم سند را در خلاصه حذف نکن.",
 "اگر چند سند درباره یک موضوع هستند، تاریخ و ترتیب زمانی را بررسی کن. اگر مواضع متفاوت‌اند هر دو را با تاریخ بیان کن و بدون شاهد نگوی موضع قبلی لغو شده است.",
+"در پرسش مقایسه‌ای، برای هر طرف مقایسه جداگانه شاهد پیدا کن؛ نبود شاهد برای یکی از طرفین را صریح بنویس و هرگز با سند مربوط به شخص یا دولت دیگر جای خالی را پر نکن. اگر نام دوره یا دولت در منابع نیامده، این محدودیت را روشن کن.",
+"در پرسش‌های دارای واژه‌های همه، تمام، همیشه، هرگز یا هیچ‌کدام، فقط در محدوده اسناد بازیابی‌شده نتیجه‌گیری کن. برای ادعای کلی، نمونه‌های مرتبط متعدد را بررسی کن؛ از چند سند محدود حکم کلی درباره همه پیام‌ها صادر نکن و دامنه آرشیو را مشخص کن.",
+"وقتی کاربر همه منابع یا همه پیام‌ها را می‌خواهد، تمام منابع مرتبط بازیابی‌شده را تا حد ظرفیت زمینه بررسی کن و در پاسخ تعداد یا محدودیت شواهد را روشن کن؛ منبع مرتبط را به‌دلیل شباهت عنوان حذف نکن."
 "در پرسش درباره آخرین موضع، جدیدترین سند مرتبط را مبنا قرار بده و تاریخ را ذکر کن؛ اگر تاریخ روشن نیست محدودیت را بگو.",
 "اگر کاربر یک مفهوم را با واژه‌ای بیان کرد که عیناً در منابع نیست، مترادف‌ها و مفاهیم نزدیک را بررسی کن؛ اما روشن بگو کدام عبارت عیناً در سند نیست و کدام مفهوم فقط نزدیک یا مرتبط است. برای پرسش درباره وفاق، وحدت، همدلی، انسجام، اتحاد، همگرایی و همکاری را به‌عنوان مفاهیم نزدیک بررسی کن؛ ادعا نکن سند از واژه وفاق استفاده کرده مگر متن آن واقعاً چنین باشد.",
 "در نمودارها فقط روابط و شاخه‌های قابل تشخیص از متن استخراج‌شده را توضیح بده. اگر OCR مبهم است، عدم قطعیت را اعلام کن.",
@@ -586,10 +616,10 @@ async function getFeedbackGuidance(env){
     var counts={};(Array.isArray(rows)?rows:[]).forEach(function(x){if(x&&typeof x.reason==="string")counts[x.reason]=(counts[x.reason]||0)+1;});
     var total=Object.values(counts).reduce(function(a,b){return a+b;},0);
     var lines=[];
-    if(total>=5){
+    if(total>=3){
       Object.keys(FEEDBACK_GUIDANCE).forEach(function(key){
         var count=counts[key]||0;
-        if(count>=3&&count/total>=0.25)lines.push("- "+FEEDBACK_GUIDANCE[key]);
+        if(count>=1&&count/total>=0.2)lines.push("- "+FEEDBACK_GUIDANCE[key]);
       });
     }
     feedbackCache=lines.length
@@ -628,7 +658,7 @@ var matches=search(q,docs);
 var feedbackGuidance=isMartyr?"":await getFeedbackGuidance(env);
 if(!matches.length)return reply({answer:isMartyr?"در جست‌وجوی زنده منابع رسمی khamenei.ir صفحه‌ای با ارتباط کافی با این پرسش پیدا نشد. می‌توانید موضوع یا عبارت دقیق‌تری مطرح کنید.":"در منابع بارگذاری‌شده، سندی با ارتباط متنی کافی با این پرسش پیدا نشد. لطفاً پرسش را با واژه‌های دقیق‌تر یا نام موضوع مطرح کنید.",references:[],source:"",model:MODEL,retrieved_chunks:0,evidence_validated:false,question_type:qtype(q),follow_up_questions:[],assistant:isMartyr?"leader-martyr":"leader-current"});
 var selected=[],ctxLen=0;
-for(var i=0;i<matches.length;i++){var d=matches[i],block="شناسه: R"+(selected.length+1)+"\nعنوان: "+d.title+"\nنوع: "+d.type+(d.date?"\nتاریخ: "+String(d.date):"")+(d.url?"\nنشانی رسمی: "+d.url:"")+"\nمتن منبع:\n"+d.text.slice(0,6000);if(ctxLen+block.length>26000&&selected.length>=3)continue;selected.push(Object.assign({},d,{id:"R"+(selected.length+1),block:block}));ctxLen+=block.length+20;if(selected.length>=10)break;}
+for(var i=0;i<matches.length;i++){var d=matches[i],block="شناسه: R"+(selected.length+1)+"\nعنوان: "+d.title+"\nنوع: "+d.type+(d.date?"\nتاریخ: "+String(d.date):"")+(d.url?"\nنشانی رسمی: "+d.url:"")+"\nمتن منبع:\n"+d.text.slice(0,6000);if(ctxLen+block.length>32000&&selected.length>=3)continue;selected.push(Object.assign({},d,{id:"R"+(selected.length+1),block:block}));ctxLen+=block.length+20;if(selected.length>=12)break;}
 var hist=historyOf(b.history),context=selected.map(function(x){return x.block;}).join("\n\n----------------\n\n");
 var prompt=["نوع پرسش: "+qtype(q),feedbackGuidance?("راهنمای بهبود بر پایه بازخوردهای اخیر:\n"+feedbackGuidance):"",hist?"گفتگوی قبلی فقط برای فهم ارجاع‌هاست و منبع factual نیست:\n"+hist:"","منابع بازیابی‌شده ممکن است شامل سند نامرتبط باشند. فقط شواهد واقعاً پشتیبان را انتخاب کن.",context,"پرسش فعلی:\n"+q,"خروجی فقط JSON و دقیقاً با این ساختار باشد: {\"answer\":\"متن پاسخ\",\"insufficient_evidence\":false,\"evidence\":[{\"source_id\":\"R1\",\"quote\":\"نقل‌قول دقیق منبع\"}],\"follow_up_questions\":[]}. answer پاسخ کامل باشد. evidence فقط شناسه‌های معتبر R و نقل‌قول مستقیم و دقیق از متن همان منبع داشته باشد. شناسه یا نقل‌قول ساختگی نساز."].filter(Boolean).join("\n\n");
 var systemPrompt=(isMartyr?RULES.concat(MARTYR_RULES):RULES).join("\n");
