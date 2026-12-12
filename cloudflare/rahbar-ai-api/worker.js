@@ -170,7 +170,7 @@ const FEEDBACK_WINDOW_DAYS=30;
 let feedbackCache=null,feedbackCacheAt=0;
 const FEEDBACK_GUIDANCE={
   incorrect:"پاسخ نهایی را دوباره با شواهد منبع تطبیق بده؛ ادعای بدون شاهد را حذف کن و در صورت تردید عدم قطعیت را صریح بگو.",
-  sources:"برای هر منبع فقط زمانی استناد بیاور که نقل‌قول مستقیم آن واقعاً ادعای متن را پشتیبانی کند؛ منبع نامرتبط را حذف کن.",
+  sources:"تمام منابعی را که واقعاً در پاسخ استفاده شده‌اند در evidence بیاور؛ برای هر منبع نقل‌قول مستقیم و پشتیبان ارائه کن و هیچ منبع مرتبطِ استفاده‌شده‌ای را از فهرست نهایی حذف نکن. منبع نامرتبط یا فاقد شاهد را اضافه نکن.",
   irrelevant:"ابتدا دقیقاً به هسته پرسش و تمام قیدهای آن پاسخ بده؛ از حاشیه‌روی و پاسخ به موضوع مشابه اما متفاوت پرهیز کن.",
   incomplete:"همه بخش‌های پرسش را پوشش بده؛ اگر بخشی در اسناد پاسخ ندارد، همان بخش را جداگانه مشخص کن.",
   formatting:"پاسخ را با تیترهای کوتاه و بندهای خوانا ساختاربندی کن؛ از تکرار و قالب‌بندی شلوغ بپرهیز."
@@ -717,7 +717,7 @@ if(transientGeminiFailure){
 var result;try{result=parseModelJson(txt);}catch(e){result=null;}
 if(!result||typeof result.answer!=="string")return reply({error:"پاسخ ساختاریافته و معتبر از Gemini دریافت نشد."},502);
 var ev=Array.isArray(result.evidence)?result.evidence:[],verified=[];
-ev.slice(0,8).forEach(function(x){var source=selected.find(function(y){return y.id===(x&&x.source_id);});if(!source||typeof x.quote!=="string"||!validQuote(x.quote,source.text))return;if(!verified.some(function(y){return y.id===source.id;}))verified.push(source);});
+ev.slice(0,12).forEach(function(x){var source=selected.find(function(y){return y.id===(x&&x.source_id);});if(!source||typeof x.quote!=="string"||!validQuote(x.quote,source.text))return;if(!verified.some(function(y){return y.id===source.id;}))verified.push(source);});
 var answer=String(result.answer).replace(/\n{1,2}#{0,3}\s*(منابع|مراجع)\s*[:：]?[\s\S]*$/i,"").trim();
 if(!verified.length&&result.insufficient_evidence!==true)answer="منابع بازیابی‌شده برای تأیید مطمئن پاسخ، شاهد متنی کافی ندارند. برای جلوگیری از پاسخ حدسی، نمی‌توانم این موضوع را قطعی بیان کنم. لطفاً پرسش را دقیق‌تر مطرح کنید.";
 if(!answer)answer="در منابع بازیابی‌شده اطلاعات کافی برای پاسخ دقیق به این پرسش وجود ندارد.";
