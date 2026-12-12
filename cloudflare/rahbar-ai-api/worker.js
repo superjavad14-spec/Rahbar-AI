@@ -163,6 +163,8 @@ async function handleEitaaMe(request,env){
 
 const SOURCE_URL="https://raw.githubusercontent.com/superjavad14-spec/Rahbar-AI/main/Data/sources.json";
 const MODEL="gemini-3.1-flash-lite";
+const APINEX_MODEL="free/glm-5.3-flash";
+const APINEX_CHAT_URL="https://api.apinex.bond/v1/chat/completions";
 const SUPABASE_URL="https://wsafucfmfcxgujicggiy.supabase.co";
 const FEEDBACK_WINDOW_DAYS=30;
 let feedbackCache=null,feedbackCacheAt=0;
@@ -176,7 +178,7 @@ const FEEDBACK_GUIDANCE={
 
 let cache=null,cacheAt=0;
 const STOP=new Set("از به با در که را و یا برای این آن یک های است هستند بود شده شود می کند درباره میان روی تا اگر اما نیز هم هر چه کدام چگونه چرا آیا خود آنها همان".split(" "));
-const SYN={"مذاکره":["مذاکرات","گفتگو","گفت و گو","رایزنی","تفاهم","توافق","تفاهمنامه"],"مذاکرات":["مذاکره","گفتگو","تفاهمنامه","توافق"],"نظر":["دیدگاه","موضع","نگاه","رویکرد"],"دیدگاه":["نظر","موضع","رویکرد"],"وفاق":["وحدت","وحدت ملی","وحدت کلمه","همدلی","همدلی مسئولان","انسجام","انسجام ملی","اتحاد","اتحاد ملی","همگرایی","همگرایی ملی","همکاری","همکاری قوا","همکاری دولت و ملت","همراهی","تفاهم","تعامل","همبستگی اجتماعی"],"ملی":["وفاق ملی","وحدت ملی","انسجام ملی","اتحاد ملی","همگرایی ملی","همبستگی ملی"],"ملی":["کشور","ملت","عمومی"],"وحدت":["وفاق","همدلی","انسجام","اتحاد","همگرایی","همکاری"],"همدلی":["وفاق","وحدت","همراهی","همکاری","انسجام"],"انسجام":["وفاق","وحدت","همدلی","اتحاد"],"اتحاد":["وفاق","وحدت","همدلی","انسجام"],"همکاری":["وفاق","وحدت","همدلی","تعامل","همراهی"],"همگرایی":["وفاق","وحدت","همدلی","انسجام"],"رهبر":["رهبری","انقلاب"],"نخبه":["نخبگان","استعداد"],"نخبگان":["نخبه","استعداد"],"آمریکا":["امریکا","ایالات متحده"],"نمودار":["چارت","شکل","تصویر"],"خلاصه":["چکیده","جمع بندی"]};
+const SYN={"مذاکره":["مذاکرات","گفتگو","گفت و گو","رایزنی","تفاهم","توافق","تفاهمنامه"],"مذاکرات":["مذاکره","گفتگو","تفاهمنامه","توافق"],"نظر":["دیدگاه","موضع","نگاه","رویکرد"],"دیدگاه":["نظر","موضع","رویکرد"],"وفاق":["وحدت","وحدت ملی","وحدت کلمه","همدلی","همدلی مسئولان","انسجام","انسجام ملی","اتحاد","اتحاد ملی","همگرایی","همگرایی ملی","همکاری","همکاری قوا","همکاری دولت و ملت","همراهی","تفاهم","تعامل","همبستگی اجتماعی"],"ملی":["وفاق ملی","وحدت ملی","انسجام ملی","اتحاد ملی","همگرایی ملی","همبستگی ملی","کشور","ملت","عمومی"],"وحدت":["وفاق","همدلی","انسجام","اتحاد","همگرایی","همکاری"],"همدلی":["وفاق","وحدت","همراهی","همکاری","انسجام"],"انسجام":["وفاق","وحدت","همدلی","اتحاد"],"اتحاد":["وفاق","وحدت","همدلی","انسجام"],"همکاری":["وفاق","وحدت","همدلی","تعامل","همراهی"],"همگرایی":["وفاق","وحدت","همدلی","انسجام"],"رهبر":["رهبری","انقلاب"],"نخبه":["نخبگان","استعداد"],"نخبگان":["نخبه","استعداد"],"آمریکا":["امریکا","ایالات متحده"],"نمودار":["چارت","شکل","تصویر"],"خلاصه":["چکیده","جمع بندی"]};
 function digits(s){return String(s||"").replace(/[۰-۹٠-٩]/g,function(c){var n="۰۱۲۳۴۵۶۷۸۹".indexOf(c);if(n<0)n="٠١٢٣٤٥٦٧٨٩".indexOf(c);return n<0?c:String(n);});}
 function norm(s){return digits(String(s||"").toLowerCase()).replace(/[يى]/g,"ی").replace(/ك/g,"ک").replace(/[ۀة]/g,"ه").replace(/[إأٱ]/g,"ا").replace(/ؤ/g,"و").replace(/ئ/g,"ی").replace(/[\u064B-\u065F\u0670\u0640]/g,"").replace(/[‌\u200c]/g," ").replace(/[^\u0600-\u06FFa-z0-9\s]/g," ").replace(/\s+/g," ").trim();}
 function tok(s){return norm(s).split(" ").filter(function(x){return x.length>1&&!STOP.has(x);});}
@@ -246,12 +248,35 @@ function extractOfficialSearchUrls(html, baseUrl) {
 async function discoverKhameneiUrls(question) {
   const value = String(question || "").slice(0, 400).trim()
     .replace(/\s/ig, "+").replace(/\//ig, "").replace(/\+\+/ig, "+");
-  if (value.length < 2) return [];
-  let cookieHeader = martyrSiteCookieHeader;
+  if (value.length < 2) return { urls:[], complete:true };
+
+  const initialCookieHeader = martyrSiteCookieHeader;
+  const deadlineSignal = AbortSignal.timeout(11000);
+
+  function mergeCookieHeaders(headers) {
+    const cookies = new Map();
+    (headers || []).filter(Boolean).forEach(function (header) {
+      String(header).split(/;\s*/).forEach(function (part) {
+        const index = part.indexOf("=");
+        if (index <= 0) return;
+        const name = part.slice(0, index).trim();
+        if (!name || name.toLowerCase() === "path" || name.toLowerCase() === "expires" ||
+            name.toLowerCase() === "max-age" || name.toLowerCase() === "samesite" ||
+            name.toLowerCase() === "secure" || name.toLowerCase() === "httponly" ||
+            name.toLowerCase() === "domain") return;
+        cookies.set(name, part.slice(index + 1).trim());
+      });
+    });
+    return Array.from(cookies.entries()).map(function (entry) {
+      return entry[0] + "=" + entry[1];
+    }).join("; ");
+  }
+
   async function searchCategory(service, type) {
+    let cookieHeader = initialCookieHeader;
     const path = "/search/" + encodeURI(value) + "/service=" + service + ",type=" + type + ",date=all,mode=compound,sort=relation,page=1";
     const searchUrl = officialKhameneiUrl("https://farsi.khamenei.ir" + path);
-    if (!searchUrl) return [];
+    if (!searchUrl) return { urls:[] };
     let current = searchUrl;
     for (let hop = 0; hop < 4; hop++) {
       const headers = {
@@ -260,39 +285,68 @@ async function discoverKhameneiUrls(question) {
         "Referer": "https://farsi.khamenei.ir/search"
       };
       if (cookieHeader) headers.Cookie = cookieHeader;
-      const r = await fetch(current, { headers:headers, redirect:"manual", signal:AbortSignal.timeout(9000) });
+      const signal = AbortSignal.any([deadlineSignal, AbortSignal.timeout(3500)]);
+      const r = await fetch(current, { headers:headers, redirect:"manual", signal:signal });
       const setCookie = r.headers.get("set-cookie") || "";
       if (setCookie) {
         const parts = setCookie.split(/,(?=[^;,]+=)/).map(function (x) { return x.split(";")[0].trim(); }).filter(Boolean);
-        if (parts.length) cookieHeader = parts.join("; ");
+        if (parts.length) {
+          const update = parts.join("; ");
+          cookieHeader = mergeCookieHeaders([cookieHeader, update]);
+          martyrSiteCookieHeader = mergeCookieHeaders([martyrSiteCookieHeader, update]);
+        }
       }
       if (r.status >= 300 && r.status < 400) {
         const location = r.headers.get("location");
-        if (!location) return [];
+        if (!location) return { urls:[] };
         const next = officialKhameneiUrl(new URL(location, current).href);
-        if (!next) return [];
-        if (next === current && !cookieHeader) return [];
+        if (!next) return { urls:[] };
+        if (next === current && !cookieHeader) return { urls:[] };
         current = next;
         continue;
       }
       if (!r.ok) throw Error("official_search_http_" + r.status);
       if (!officialKhameneiUrl(r.url || current)) throw Error("official_search_redirect_blocked");
       const html = await r.text();
-      return extractOfficialSearchUrls(html, current);
+      return { urls:extractOfficialSearchUrls(html, current) };
     }
-    return [];
+    return { urls:[] };
   }
+
   const messageFirst = /پیام|نامه/.test(question);
-  const first = await searchCategory(messageFirst ? "4" : "2", messageFirst ? "message" : "speech");
-  const second = await searchCategory(messageFirst ? "2" : "4", messageFirst ? "speech" : "message");
-  martyrSiteCookieHeader = cookieHeader;
+  const categories = [
+    { service:messageFirst ? "4" : "2", type:messageFirst ? "message" : "speech" },
+    { service:messageFirst ? "2" : "4", type:messageFirst ? "speech" : "message" }
+  ];
+  const outcomes = await Promise.all(categories.map(async function (category) {
+    try {
+      const result = await searchCategory(category.service, category.type);
+      return { ok:true, urls:result.urls };
+    } catch (error) {
+      console.warn("official_search_category_failed", JSON.stringify({
+        service:category.service,
+        type:category.type,
+        error:String(error).slice(0, 120)
+      }));
+      return { ok:false, urls:[] };
+    }
+  }));
+
+  const successful = outcomes.filter(function (item) { return item.ok; });
+  if (!successful.length) throw Error("official_search_all_categories_failed");
+
+  const first = outcomes[0].ok ? outcomes[0].urls : [];
+  const second = outcomes[1].ok ? outcomes[1].urls : [];
   const combined = [
     ...first.slice(0, 4),
     ...second.slice(0, 2),
     ...first.slice(4, 8),
     ...second.slice(2, 4)
   ];
-  return Array.from(new Set(combined)).slice(0, 12);
+  return {
+    urls:Array.from(new Set(combined)).slice(0, 12),
+    complete:successful.length === 2
+  };
 }
 function extractOfficialDiv(html, marker) {
   const pos = String(html || "").indexOf(marker);
@@ -377,9 +431,10 @@ async function getKhameneiDocs(question) {
   const key = norm(question).slice(0, 240);
   const cached = martyrSearchCache.get(key);
   if (cached && Date.now() - cached.at < MARTYR_CACHE_TTL) return cached.docs;
-  const urls = await discoverKhameneiUrls(question);
+  const discovery = await discoverKhameneiUrls(question);
+  const urls = discovery.urls;
   if (!urls.length) {
-    martyrSearchCache.set(key, { at: Date.now(), docs: [] });
+    if (discovery.complete) martyrSearchCache.set(key, { at: Date.now(), docs: [] });
     return [];
   }
   const pages = await Promise.all(urls.slice(0, 6).map(function (url) {
@@ -389,8 +444,10 @@ async function getKhameneiDocs(question) {
     });
   }));
   const docs = pages.filter(Boolean);
-  if (martyrSearchCache.size >= MARTYR_CACHE_MAX) martyrSearchCache.delete(martyrSearchCache.keys().next().value);
-  martyrSearchCache.set(key, { at: Date.now(), docs: docs });
+  if (discovery.complete && docs.length) {
+    if (martyrSearchCache.size >= MARTYR_CACHE_MAX) martyrSearchCache.delete(martyrSearchCache.keys().next().value);
+    martyrSearchCache.set(key, { at: Date.now(), docs: docs });
+  }
   return docs;
 }
 
@@ -398,6 +455,42 @@ async function getDocs(){if(cache&&Date.now()-cacheAt<300000)return cache;var st
 function search(q,docs){var query=Array.from(new Set(tok(q))),expanded=new Map(),vocab=new Set();docs.forEach(function(d){tok(d.title+" "+d.text).forEach(function(t){vocab.add(t);});});function add(t,w){tok(t).forEach(function(x){expanded.set(x,Math.max(expanded.get(x)||0,w));});}query.forEach(function(t){add(t,1);(SYN[t]||[]).forEach(function(x){add(x,0.42);});if(t.length>=5){var best="",bd=3;vocab.forEach(function(v){if(v===t||Math.abs(v.length-t.length)>1)return;var n=dist(t,v);if(n<bd){bd=n;best=v;}});if(best&&bd<=2)add(best,0.3);}});var rows=[];docs.forEach(function(d){var text=tok(d.text),title=tok(d.title),freq=new Map();text.forEach(function(t){freq.set(t,(freq.get(t)||0)+1);});var score=0,hits=0;expanded.forEach(function(w,t){var f=freq.get(t)||0,th=title.indexOf(t)>=0;if(!f&&!th)return;if(w===1)hits++;score+=w*(Math.log(1+docs.length/(1+f+Number(th)*3)))*(Math.min(f,4)+Number(th)*3);});score*=0.7+0.3*hits/Math.max(1,query.length);if(score>0.15)rows.push({doc:d,score:score});});if(/آخرین|جدیدترین|اخیر/.test(norm(q))){var ds=rows.map(function(x){return x.doc.date;}).filter(Boolean),lo=ds.length?Math.min.apply(null,ds):0,hi=ds.length?Math.max.apply(null,ds):0;if(hi>lo)rows.forEach(function(x){if(x.doc.date)x.score*=1+0.2*(x.doc.date-lo)/(hi-lo);});}rows.sort(function(a,b){return b.score-a.score;});var out=[],counts=new Map();for(var i=0;i<rows.length;i++){var d=rows[i].doc,n=counts.get(d.title)||0;if(n>=3)continue;out.push(d);counts.set(d.title,n+1);if(out.length>=10)break;}return out;}
 function qtype(q){var s=norm(q);if(/تعریف|چیست|یعنی چه/.test(s))return"تعریف";if(/مقایسه|تفاوت|فرق/.test(s))return"مقایسه";if(/آخرین|جدیدترین|اخیر/.test(s))return"آخرین موضع";if(/تاریخچه|روند|سیر تاریخی/.test(s))return"تاریخی";if(/نظر|دیدگاه|موضع|موافق|مخالف/.test(s))return"دیدگاه و موضع";if(/خلاصه|چکیده/.test(s))return"خلاصه";return"پرسش عمومی";}
 function validQuote(q,t){var a=norm(q),b=norm(t);if(a.length<28)return false;if(b.indexOf(a)>=0)return true;var ts=tok(a),set=new Set(tok(b)),n=0;ts.forEach(function(x){if(set.has(x))n++;});return ts.length>=6&&n/ts.length>=0.92;}
+async function callApinexFallback(systemPrompt,prompt,apiKey,signal){
+  if(typeof apiKey!=="string"||!apiKey.trim())throw Error("apinex_key_missing");
+  const response=await fetch(APINEX_CHAT_URL,{
+    method:"POST",
+    headers:{
+      "Authorization":"Bearer "+apiKey,
+      "Content-Type":"application/json",
+      "Accept":"application/json"
+    },
+    body:JSON.stringify({
+      model:APINEX_MODEL,
+      messages:[
+        {role:"system",content:systemPrompt},
+        {role:"user",content:prompt}
+      ],
+      temperature:0.1,
+      max_tokens:2200
+    }),
+    signal:signal
+  });
+  const data=await response.json().catch(function(){return {};});
+  if(!response.ok)throw Error("apinex_http_"+response.status);
+  const message=data&&data.choices&&data.choices[0]&&data.choices[0].message;
+  const raw=message&&message.content;
+  const text=typeof raw==="string"?raw:Array.isArray(raw)?raw.map(function(part){return part&&typeof part.text==="string"?part.text:"";}).join(""):"";
+  if(!text.trim())throw Error("apinex_empty_response");
+  return text.trim();
+}
+function parseModelJson(text){
+  const raw=String(text||"").trim().replace(/^\s*```(?:json)?\s*/i,"").replace(/\s*```\s*$/,"");
+  try{return JSON.parse(raw);}catch(error){
+    const first=raw.indexOf("{"),last=raw.lastIndexOf("}");
+    if(first>=0&&last>first)return JSON.parse(raw.slice(first,last+1));
+    throw error;
+  }
+}
 function historyOf(v){if(!Array.isArray(v))return"";return v.slice(-6).map(function(x){if(!x||typeof x.content!=="string")return"";var r=x.role==="assistant"?"دستیار":x.role==="user"?"کاربر":"";if(!r)return"";return r+": "+x.content.slice(0,900);}).join("\n").slice(0,4200);}
 const RULES=[
 "تو دستیار پژوهشی فارسی‌زبان هستی.",
@@ -522,10 +615,11 @@ if(u.pathname==="/health/leader-martyr"&&request.method==="GET"){try{var liveDoc
 if(u.pathname==="/health"&&request.method==="GET"){try{var ds=await getDocs();return reply({ok:true,service:"rahbar-ai-api",status:"chat-ready",source_files:new Set(ds.map(function(x){return x.title;})).size,source_chunks:ds.length,retrieval:"hybrid-keyword-synonym-fuzzy",evidence_validation:true,model:MODEL});}catch(e){return reply({ok:false,service:"rahbar-ai-api",status:"sources-unavailable",detail:String(e).slice(0,180)},503);}}
 if(u.pathname==="/api/feedback"&&request.method==="POST")return handleFeedback(request,env);
 if(u.pathname!=="/api/chat"||request.method!=="POST")return reply({error:"Not found"},404);
-if(!env.GEMINI_API_KEY)return reply({error:"کلید Gemini روی سرور تنظیم نشده است."},503);
+if(!env.GEMINI_API_KEY&&!env.APINEX_API_KEY)return reply({error:"کلید هیچ‌یک از سرویس‌های پاسخ‌گو روی سرور تنظیم نشده است."},503);
 var b;try{var raw=await request.text();if(raw.length>20000)return reply({error:"درخواست بیش از حد مجاز است."},413);b=JSON.parse(raw);}catch(e){return reply({error:"درخواست معتبر نیست."},400);}
 var q=typeof b.message==="string"?b.message.trim():"";if(!q)return reply({error:"لطفاً پرسش خود را بنویسید."},400);if(q.length>3000)return reply({error:"پرسش بیش از حد طولانی است."},413);
 var startedAt=Date.now();
+var chatDeadline=AbortSignal.timeout(50000);
 try{
 var isMartyr=b.assistant==="leader-martyr";
 var docs;
@@ -536,23 +630,61 @@ if(!matches.length)return reply({answer:isMartyr?"در جست‌وجوی زند�
 var selected=[],ctxLen=0;
 for(var i=0;i<matches.length;i++){var d=matches[i],block="شناسه: R"+(selected.length+1)+"\nعنوان: "+d.title+"\nنوع: "+d.type+(d.date?"\nتاریخ: "+String(d.date):"")+(d.url?"\nنشانی رسمی: "+d.url:"")+"\nمتن منبع:\n"+d.text.slice(0,6000);if(ctxLen+block.length>26000&&selected.length>=3)continue;selected.push(Object.assign({},d,{id:"R"+(selected.length+1),block:block}));ctxLen+=block.length+20;if(selected.length>=10)break;}
 var hist=historyOf(b.history),context=selected.map(function(x){return x.block;}).join("\n\n----------------\n\n");
-var prompt=["نوع پرسش: "+qtype(q),feedbackGuidance?("راهنمای بهبود بر پایه بازخوردهای اخیر:\n"+feedbackGuidance):"",hist?"گفتگوی قبلی فقط برای فهم ارجاع‌هاست و منبع factual نیست:\n"+hist:"","منابع بازیابی‌شده ممکن است شامل سند نامرتبط باشند. فقط شواهد واقعاً پشتیبان را انتخاب کن.",context,"پرسش فعلی:\n"+q,"خروجی فقط JSON مطابق schema باشد. answer پاسخ کامل باشد. evidence شامل شناسه منبع و نقل‌قول مستقیم و دقیق از متن همان منبع باشد. شناسه یا نقل‌قول ساختگی نساز."].filter(Boolean).join("\n\n");
+var prompt=["نوع پرسش: "+qtype(q),feedbackGuidance?("راهنمای بهبود بر پایه بازخوردهای اخیر:\n"+feedbackGuidance):"",hist?"گفتگوی قبلی فقط برای فهم ارجاع‌هاست و منبع factual نیست:\n"+hist:"","منابع بازیابی‌شده ممکن است شامل سند نامرتبط باشند. فقط شواهد واقعاً پشتیبان را انتخاب کن.",context,"پرسش فعلی:\n"+q,"خروجی فقط JSON و دقیقاً با این ساختار باشد: {\"answer\":\"متن پاسخ\",\"insufficient_evidence\":false,\"evidence\":[{\"source_id\":\"R1\",\"quote\":\"نقل‌قول دقیق منبع\"}],\"follow_up_questions\":[]}. answer پاسخ کامل باشد. evidence فقط شناسه‌های معتبر R و نقل‌قول مستقیم و دقیق از متن همان منبع داشته باشد. شناسه یا نقل‌قول ساختگی نساز."].filter(Boolean).join("\n\n");
+var systemPrompt=(isMartyr?RULES.concat(MARTYR_RULES):RULES).join("\n");
 var geminiUrl="https://generativelanguage.googleapis.com/v1beta/models/"+MODEL+":generateContent";
-var geminiPayload=JSON.stringify({systemInstruction:{parts:[{text:isMartyr?RULES+"\n"+MARTYR_RULES:RULES}]},contents:[{role:"user",parts:[{text:prompt}]}],generationConfig:{temperature:0.1,maxOutputTokens:2200,responseMimeType:"application/json",responseSchema:{type:"OBJECT",properties:{answer:{type:"STRING"},insufficient_evidence:{type:"BOOLEAN"},evidence:{type:"ARRAY",items:{type:"OBJECT",properties:{source_id:{type:"STRING"},quote:{type:"STRING"}},required:["source_id","quote"]}},follow_up_questions:{type:"ARRAY",items:{type:"STRING"}}},required:["answer","insufficient_evidence","evidence","follow_up_questions"]}}});
+var geminiPayload=JSON.stringify({systemInstruction:{parts:[{text:systemPrompt}]},contents:[{role:"user",parts:[{text:prompt}]}],generationConfig:{temperature:0.1,maxOutputTokens:2200,responseMimeType:"application/json",responseSchema:{type:"OBJECT",properties:{answer:{type:"STRING"},insufficient_evidence:{type:"BOOLEAN"},evidence:{type:"ARRAY",items:{type:"OBJECT",properties:{source_id:{type:"STRING"},quote:{type:"STRING"}},required:["source_id","quote"]}},follow_up_questions:{type:"ARRAY",items:{type:"STRING"}}},required:["answer","insufficient_evidence","evidence","follow_up_questions"]}}});
 var geminiHeaders={"x-goog-api-key":env.GEMINI_API_KEY,"Content-Type":"application/json"};
-var geminiFirstAt=Date.now();
-var g=await fetch(geminiUrl,{method:"POST",headers:geminiHeaders,body:geminiPayload,signal:AbortSignal.any([request.signal,AbortSignal.timeout(55000)])});
-if(g.status===503&&Date.now()-geminiFirstAt<12000&&!request.signal.aborted){
-  try{if(g.body)await g.body.cancel();}catch(e){}
-  await new Promise(function(resolve){setTimeout(resolve,900);});
-  if(!request.signal.aborted){
-    console.warn("gemini_retry",JSON.stringify({first_status:503,delay_ms:900}));
-    g=await fetch(geminiUrl,{method:"POST",headers:geminiHeaders,body:geminiPayload,signal:AbortSignal.any([request.signal,AbortSignal.timeout(55000)])});
+var geminiFirstAt=Date.now(),g=null,geminiFailure=null;
+if(!env.GEMINI_API_KEY){
+  geminiFailure=Error("gemini_key_missing");
+}else{
+  try{
+    g=await fetch(geminiUrl,{method:"POST",headers:geminiHeaders,body:geminiPayload,signal:AbortSignal.any([request.signal,chatDeadline,AbortSignal.timeout(55000)])});
+    if(g.status===503&&Date.now()-geminiFirstAt<12000&&!request.signal.aborted&&!chatDeadline.aborted){
+      try{if(g.body)await g.body.cancel();}catch(e){}
+      await new Promise(function(resolve){setTimeout(resolve,900);});
+      if(!request.signal.aborted&&!chatDeadline.aborted){
+        console.warn("gemini_retry",JSON.stringify({first_status:503,delay_ms:900}));
+        g=await fetch(geminiUrl,{method:"POST",headers:geminiHeaders,body:geminiPayload,signal:AbortSignal.any([request.signal,chatDeadline,AbortSignal.timeout(55000)])});
+      }
+    }
+  }catch(error){
+    if(request.signal.aborted||chatDeadline.aborted)throw error;
+    geminiFailure=error;
+    console.warn("gemini_network_failure",String(error).slice(0,160));
   }
 }
-var gd=await g.json().catch(function(){return{};});if(!g.ok){var er=gd&&gd.error?gd.error:{};var detail=String(er.message||"خطای Gemini").replace(/AIza[0-9A-Za-z_-]+/g,"[REDACTED]").slice(0,300);console.error("Gemini",g.status,detail);return reply({error:"سرویس Gemini پاسخ‌گو نیست.",provider_status:g.status,provider_detail:detail},502);}
-var ca=gd&&gd.candidates&&gd.candidates[0],co=ca&&ca.content,ps=co&&co.parts,txt=ps?ps.map(function(x){return x.text||"";}).join(""):"";
-var result;try{result=JSON.parse(txt);}catch(e){result=null;}
+if(chatDeadline.aborted&&!request.signal.aborted)throw Error("chat_deadline_exceeded");
+var transientGeminiFailure=!!geminiFailure||(!!g&&!g.ok&&[408,429,500,502,503,504].includes(g.status));
+var activeModel=MODEL,txt="";
+if(transientGeminiFailure){
+  try{if(g&&g.body)await g.body.cancel();}catch(e){}
+  if(!env.APINEX_API_KEY){
+    console.error("apinex_fallback_unconfigured",JSON.stringify({gemini_status:g?g.status:null}));
+    return reply({error:"Gemini موقتاً در دسترس نیست و کلید سرویس جایگزین روی سرور تنظیم نشده است.",provider_status:g?g.status:null},502);
+  }
+  try{
+    txt=await callApinexFallback(systemPrompt,prompt,env.APINEX_API_KEY,AbortSignal.any([request.signal,chatDeadline,AbortSignal.timeout(18000)]));
+    activeModel=APINEX_MODEL;
+    console.warn("model_fallback_used",JSON.stringify({from:MODEL,to:APINEX_MODEL,reason:geminiFailure?"network_error":"http_"+g.status}));
+  }catch(error){
+    if(chatDeadline.aborted&&!request.signal.aborted)throw Error("chat_deadline_exceeded");
+    console.error("apinex_fallback_failure",String(error).slice(0,160));
+    return reply({error:"Gemini پاسخ‌گو نبود و مدل جایگزین APInex نیز در حال حاضر پاسخ معتبری نداد.",fallback_model:APINEX_MODEL,provider_detail:String(error).slice(0,120)},502);
+  }
+}else{
+  var gd=await g.json().catch(function(){return {};});
+  if(!g.ok){
+    var er=gd&&gd.error?gd.error:{};
+    var detail=String(er.message||"خطای Gemini").replace(/AIza[0-9A-Za-z_-]+/g,"[REDACTED]").slice(0,300);
+    console.error("Gemini",g.status,detail);
+    return reply({error:"سرویس Gemini پاسخ‌گو نیست.",provider_status:g.status,provider_detail:detail},502);
+  }
+  var ca=gd&&gd.candidates&&gd.candidates[0],co=ca&&ca.content,ps=co&&co.parts;
+  txt=ps?ps.map(function(x){return x.text||"";}).join(""):"";
+}
+var result;try{result=parseModelJson(txt);}catch(e){result=null;}
 if(!result||typeof result.answer!=="string")return reply({error:"پاسخ ساختاریافته و معتبر از Gemini دریافت نشد."},502);
 var ev=Array.isArray(result.evidence)?result.evidence:[],verified=[];
 ev.slice(0,8).forEach(function(x){var source=selected.find(function(y){return y.id===(x&&x.source_id);});if(!source||typeof x.quote!=="string"||!validQuote(x.quote,source.text))return;if(!verified.some(function(y){return y.id===source.id;}))verified.push(source);});
@@ -564,6 +696,6 @@ var references=isMartyr?verified.map(function(x){return{title:x.title,type:x.typ
 var follow=Array.isArray(result.follow_up_questions)?Array.from(new Set(result.follow_up_questions.filter(function(x){return typeof x==="string";}).map(function(x){return x.trim();}).filter(function(x){return x.length>8&&x.length<180;}))).slice(0,2):[];
 
 
-return reply({answer:answer,references:references,source:refs.join("؛ "),model:MODEL,retrieved_chunks:selected.length,evidence_validated:verified.length>0,question_type:qtype(q),follow_up_questions:follow,assistant:isMartyr?"leader-martyr":"leader-current"});
-}catch(error){console.error("chat_failure",JSON.stringify({duration_ms:Date.now()-startedAt,error:String(error).slice(0,180)}));return reply({error:"دریافت منابع یا ارتباط با سرویس پاسخ‌گویی با مشکل مواجه شد.",detail:String(error).slice(0,180)},502);}
+return reply({answer:answer,references:references,source:refs.join("؛ "),model:activeModel,retrieved_chunks:selected.length,evidence_validated:verified.length>0,question_type:qtype(q),follow_up_questions:follow,assistant:isMartyr?"leader-martyr":"leader-current"});
+}catch(error){var timedOut=chatDeadline.aborted&&!request.signal.aborted;console.error("chat_failure",JSON.stringify({duration_ms:Date.now()-startedAt,timed_out:timedOut,error:String(error).slice(0,180)}));return reply({error:timedOut?"زمان پاسخ‌گویی به پایان رسید؛ لطفاً دوباره تلاش کنید.":"دریافت منابع یا ارتباط با سرویس پاسخ‌گویی با مشکل مواجه شد.",detail:timedOut?"chat_deadline_exceeded":String(error).slice(0,180)},timedOut?504:502);}
 }};
