@@ -539,6 +539,7 @@ async function sendFeedback(message, rating, reason, details) {
     if (!response.ok || !result || result.stored !== true) {
       throw new Error((result && result.error) || 'سرور بازخورد را ذخیره نکرد.');
     }
+    if (result.feedback_id) message.feedbackId = result.feedback_id;
     toast('success', rating === 'up' ? 'رأی مثبت شما ثبت شد.' : 'بازخورد شما برای بهبود کیفیت پاسخ‌ها ذخیره شد.');
     return true;
   } catch (error) {
