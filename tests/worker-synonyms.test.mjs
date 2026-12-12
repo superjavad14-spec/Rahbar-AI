@@ -34,3 +34,7 @@ test("feedback guidance activates with the first small batch of reports", () => 
   assert.match(source, /if\(total>=3\)\{/);
   assert.match(source, /if\(count>=1&&count\/total>=0\.2\)lines\.push/);
 });
+
+test("evidence validation can return every selected supporting source", () => {
+  assert.match(source, /ev\.slice\(0,12\)\.forEach/);
+});
