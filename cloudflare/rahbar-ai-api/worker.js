@@ -302,7 +302,9 @@ function officialSearchQueries(question) {
       const synonyms = SYN[token] || [];
       if (!synonyms.length) continue;
       const context = corrected.filter(function (item) { return item !== token; }).slice(0, 5);
-      add(context.concat(tok(synonyms[0])));
+      synonyms.slice(0, 2).forEach(function (synonym) {
+        if (variants.length < 4) add(context.concat(tok(synonym)));
+      });
       break;
     }
   }

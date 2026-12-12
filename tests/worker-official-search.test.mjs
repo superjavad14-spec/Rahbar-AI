@@ -22,11 +22,11 @@ function makeDiscovery(fetchImpl, initialCookie = "") {
     "AbortSignal",
     "console",
     "initialCookie",
-    "let martyrSiteCookieHeader = initialCookie || '';\\n" +
-      supportSource + "\\n" +
-      helperSource + "\\n" +
+    "let martyrSiteCookieHeader = initialCookie || '';"\n" +
+      supportSource + ""\n" +
+      helperSource + ""\n" +
       discoverySource +
-      "\\nreturn { discoverKhameneiUrls, officialSearchQueries, getCookieHeader: () => martyrSiteCookieHeader };"
+      ""\nreturn { discoverKhameneiUrls, officialSearchQueries, getCookieHeader: () => martyrSiteCookieHeader };"
   );
   const officialUrl = (value) => {
     try {
@@ -82,7 +82,7 @@ test("searches the exact wording first and expands only when fewer than eight pa
   assert.equal(result.complete, true);
   assert.equal(result.query_count, 3);
   assert.equal(maximumActive, 6, "the three query variants and two official categories should run concurrently");
-  assert.ok(requested[0].includes("/search/نظر+کلی/"), "the original wording is searched first");
+  assert.ok(decodeURIComponent(requested[0]).includes("/search/نظر+کلی/"), "the original wording is searched first");
   assert.deepEqual(result.urls, [
     "https://farsi.khamenei.ir/speech-content/100",
     "https://farsi.khamenei.ir/message-content/200",
