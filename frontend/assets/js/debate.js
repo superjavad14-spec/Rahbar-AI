@@ -128,7 +128,7 @@
           updateStatus('دور '+round+' از '+state.maxRounds+' · '+agents[i].name);
           const data=await callDebate({task:'respond',mode:'auto',topic:state.topic,participant:agents[i],round,transcript:historyText()},ctrl.signal);
           addTurn('agent',agents[i].name,data.text);
-          if(data.continue===false)shouldStop=true;
+          if(data.continue===false){shouldStop=true;break;}
         }
         if(ctrl.signal.aborted)break;
       }
@@ -139,10 +139,11 @@
     if(!userText.trim()||state.busy)return;
     const agents=currentConfig();
     if(state.rounds>=state.maxRounds){toast('به سقف نوبت‌های تعیین‌شده رسیدید؛ گزارش را بگیرید.');return;}
+    const previousTranscript=historyText();
     addTurn('user','شما',userText.trim());replyInput.value='';state.rounds++;
     const ctrl=new AbortController();state.controller=ctrl;setBusy(true);
     try{
-      const data=await callDebate({task:'respond',mode:'interactive',topic:state.topic,participant:agents[0],userPosition:$('debate-user-position').value,userMessage:userText.trim(),round:state.rounds,transcript:historyText()},ctrl.signal);
+      const data=await callDebate({task:'respond',mode:'interactive',topic:state.topic,participant:agents[0],userPosition:$('debate-user-position').value,userMessage:userText.trim(),round:state.rounds,transcript:previousTranscript},ctrl.signal);
       addTurn('agent',agents[0].name,data.text);
       if(data.continue===false)updateStatus('ربات پیشنهاد جمع‌بندی داده است؛ می‌توانید مناظره را پایان دهید.');
     }catch(e){if(!ctrl.signal.aborted)addTurn('agent','خطای سرویس',e.message);}
