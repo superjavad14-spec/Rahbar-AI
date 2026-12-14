@@ -1,0 +1,62 @@
+/* مناظره‌گر دانش‌پژوه */
+.debate-view{min-height:0;flex:1;overflow:auto;padding:22px 0 34px}
+.debate-wrap{width:min(920px,100% - 24px);margin:0 auto;display:grid;gap:18px}
+.debate-heading h1{margin:0;color:var(--ink-strong);font-size:clamp(23px,4vw,30px)}
+.debate-heading p{margin:5px 0 0;color:var(--muted);font-size:13px;line-height:1.9}
+.debate-card{padding:18px;border:1px solid var(--glass-edge);border-radius:var(--r-lg);background:var(--glass);box-shadow:var(--shadow);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur)}
+.debate-card h2{margin:0 0 14px;font-size:16px;color:var(--ink-strong)}
+.debate-field{display:grid;gap:7px;margin-bottom:14px}
+.debate-field>label,.debate-field>span{font-size:13px;font-weight:700;color:var(--ink-strong)}
+.debate-input,.debate-select,.debate-textarea{width:100%;min-height:44px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--glass-2);color:var(--ink-strong);font:inherit;font-size:14px;outline:0}
+.debate-input:focus,.debate-select:focus,.debate-textarea:focus{border-color:var(--brand-ring);box-shadow:0 0 0 3px var(--brand-soft)}
+.debate-textarea{min-height:86px;resize:vertical;line-height:1.8}
+.debate-mode-row,.debate-actions,.debate-live-actions{display:flex;flex-wrap:wrap;gap:9px}
+.debate-mode-btn,.debate-button{min-height:42px;padding:9px 15px;border:1px solid var(--line);border-radius:12px;background:var(--glass-2);color:var(--ink);font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.debate-mode-btn[aria-pressed=true]{border-color:var(--brand-ring);background:var(--brand-soft);color:var(--brand-ink)}
+.debate-button.primary{border-color:transparent;background:linear-gradient(135deg,var(--brand-2),var(--brand));color:#fff}
+.debate-button.danger{border-color:var(--danger);color:var(--danger);background:transparent}
+.debate-button:disabled{opacity:.5;cursor:not-allowed}
+.debate-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.debate-agent{padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--glass-2);min-width:0}
+.debate-agent h3{margin:0 0 12px;font-size:14px;color:var(--ink-strong)}
+.debate-agent .debate-field{margin-bottom:11px}
+.debate-range-row{display:flex;align-items:center;gap:10px}
+.debate-range-row input{width:100%;accent-color:var(--brand)}
+.debate-range-value{min-width:35px;text-align:center;font-size:12px;color:var(--brand-ink);font-variant-numeric:tabular-nums}
+.debate-help{margin:4px 0 0;color:var(--muted);font-size:11px;line-height:1.7}
+.debate-note{padding:11px 13px;border-radius:12px;background:var(--brand-soft);color:var(--muted);font-size:12px;line-height:1.9}
+.debate-live{display:grid;gap:14px}
+.debate-live-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.debate-live-head h2{margin:0;font-size:16px}
+.debate-status{font-size:12px;color:var(--muted)}
+.debate-transcript{display:grid;gap:12px}
+.debate-turn{padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--glass-2)}
+.debate-turn.user{border-inline-start:4px solid var(--accent)}
+.debate-turn.agent{border-inline-start:4px solid var(--brand)}
+.debate-turn-head{display:flex;justify-content:space-between;gap:8px;margin-bottom:7px;font-size:12px;font-weight:800;color:var(--brand-ink)}
+.debate-turn p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:2;color:var(--ink)}
+.debate-report{padding:16px;border:1px solid var(--brand-ring);border-radius:14px;background:var(--brand-soft)}
+.debate-report h3{margin:0 0 9px;font-size:15px}
+.debate-report-body{font-size:13px;line-height:2;color:var(--ink);white-space:pre-wrap}
+.debate-user-reply{display:grid;gap:8px}
+.debate-user-reply[hidden],.debate-live[hidden],.debate-setup[hidden]{display:none!important}
+.debate-empty{padding:24px;text-align:center;color:var(--muted);font-size:13px}
+.debate-model-note{font-size:11px;color:var(--muted)}
+.debate-bottom-space{height:10px}
+@media(max-width:650px){.debate-view{padding-top:14px}.debate-card{padding:14px}.debate-grid{grid-template-columns:1fr}.debate-wrap{width:min(100% - 18px,920px)}.debate-actions>*{flex:1}.debate-mode-btn{flex:1}}
+@media(prefers-reduced-motion:no-preference){.debate-turn{animation:msg-in .22s ease both}}
+/* نوار شناور دو تب اصلی */
+.main-tabbar{position:fixed;z-index:80;inset-inline:0;bottom:0;display:flex;justify-content:center;padding:9px 14px calc(9px + env(safe-area-inset-bottom));pointer-events:none}
+.main-tabbar-inner{width:min(420px,100%);display:grid;grid-template-columns:1fr 1fr;gap:7px;padding:6px;border:1px solid var(--glass-edge);border-radius:20px;background:var(--glass-2);box-shadow:0 12px 38px rgba(0,0,0,.18);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);pointer-events:auto}
+.main-tab{display:flex;align-items:center;justify-content:center;gap:8px;min-height:46px;border:0;border-radius:14px;background:transparent;color:var(--muted);font:inherit;font-size:13px;font-weight:800;cursor:pointer}
+.main-tab svg{width:19px;height:19px}
+.main-tab[aria-selected=true]{background:linear-gradient(135deg,var(--brand-2),var(--brand));color:#fff;box-shadow:0 5px 15px rgba(12,90,69,.22)}
+.app-shell{padding-bottom:0}
+.app-shell[data-main-tab="debate"] .home-view,.app-shell[data-main-tab="debate"] .start-view,.app-shell[data-main-tab="debate"] .chat-view{display:none!important}
+.app-shell[data-main-tab="debate"] .debate-view{display:block}
+.app-shell[data-main-tab="question"] .debate-view{display:none!important}
+.app-shell[data-main-tab="question"] .composer-dock{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+.app-shell[data-main-tab="debate"] .composer-dock{display:none!important}
+.app-shell[data-main-tab="question"] .home-view{padding-bottom:110px}
+.app-shell[data-main-tab="debate"] .app-body{padding-bottom:82px}
+@media(min-width:700px){.main-tabbar{padding-bottom:12px}.main-tabbar-inner{width:360px}}
