@@ -29,6 +29,7 @@
   </script>
 
   <link rel="stylesheet" href="./assets/css/style.css">
+  <link rel="stylesheet" href="./assets/css/debate.css">
   <link rel="stylesheet" href="./assets/css/auth.css">
 </head>
 
@@ -298,6 +299,20 @@
   </div>
 
 
+
+  <nav class="main-tabbar" id="main-tabbar" aria-label="بخش‌های اصلی">
+    <div class="main-tabbar-inner" role="tablist">
+      <button class="main-tab" type="button" data-tab="question" role="tab" aria-selected="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21z"/><path d="M4 5.5v13A2.5 2.5 0 0 1 6.5 16H20M8 7h8M8 10.5h8"/></svg>
+        <span>پرسشگر</span>
+      </button>
+      <button class="main-tab" type="button" data-tab="debate" role="tab" aria-selected="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18v11H8l-5 4z"/><path d="M8 9h8M8 12h5"/></svg>
+        <span>مناظره‌گر</span>
+      </button>
+    </div>
+  </nav>
+
   <dialog class="account-dialog" id="account-dialog" aria-labelledby="account-title">
     <section class="account-panel">
       <header class="account-panel-head">
@@ -377,6 +392,7 @@
   <script defer src="./assets/vendor/purify.min.js"></script>
   <script defer src="./assets/js/toast.js"></script>
   <script defer src="./assets/js/app.js"></script>
+  <script defer src="./assets/js/debate.js"></script>
   <script defer src="./assets/js/eitaa-auth.js"></script>
 </body>
 </html>
