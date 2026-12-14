@@ -52,7 +52,6 @@
 .main-tab svg{width:19px;height:19px}
 .main-tab[aria-selected=true]{background:linear-gradient(135deg,var(--brand-2),var(--brand));color:#fff;box-shadow:0 5px 15px rgba(12,90,69,.22)}
 .app-shell{padding-bottom:0}
-.app-shell[data-main-tab="question"] .home-view,.app-shell[data-main-tab="question"] .start-view,.app-shell[data-main-tab="question"] .chat-view{display:flex}
 .app-shell[data-main-tab="debate"] .home-view,.app-shell[data-main-tab="debate"] .start-view,.app-shell[data-main-tab="debate"] .chat-view{display:none!important}
 .app-shell[data-main-tab="debate"] .debate-view{display:block}
 .app-shell[data-main-tab="question"] .debate-view{display:none!important}
