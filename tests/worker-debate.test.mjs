@@ -1,0 +1,50 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import test from "node:test";
+
+const source = await readFile(new URL("../cloudflare/rahbar-ai-api/worker.js", import.meta.url), "utf8");
+const start = source.indexOf("async function handleDebate(request, env)");
+const end = source.indexOf("\nexport default", start);
+assert.ok(start >= 0 && end > start, "debate handler must exist");
+const reply = (data, status = 200) => new Response(JSON.stringify(data), {
+  status,
+  headers: { "Content-Type": "application/json" }
+});
+const handleDebate = new Function("reply", source.slice(start, end) + "\nreturn handleDebate;")(reply);
+const request = body => new Request("https://worker.test/api/debate/respond", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify(body)
+});
+
+test("debate endpoint rejects missing model configuration", async () => {
+  const response = await handleDebate(request({ topic: "آموزش" }), {});
+  assert.equal(response.status, 503);
+});
+
+test("debate endpoint validates topic before calling a model provider", async () => {
+  const response = await handleDebate(request({ task: "respond", topic: "  " }), {
+    GEMINI_API_KEY: "test-key"
+  });
+  assert.equal(response.status, 400);
+});
+
+test("interactive debate requires a user turn", async () => {
+  const response = await handleDebate(request({
+    task: "respond", mode: "interactive", topic: "آموزش", userMessage: ""
+  }), { GEMINI_API_KEY: "test-key" });
+  assert.equal(response.status, 400);
+});
+
+test("report generation requires a transcript", async () => {
+  const response = await handleDebate(request({
+    task: "report", mode: "auto", topic: "آموزش", transcript: ""
+  }), { GEMINI_API_KEY: "test-key" });
+  assert.equal(response.status, 400);
+});
+
+test("debate handler does not call the RAG retrieval pipeline", () => {
+  const handler = source.slice(start, end);
+  assert.doesNotMatch(handler, /getDocs\(|getKhameneiDocs\(|search\(/);
+  assert.match(source, /u\.pathname===\"\/api\/debate\/respond\"/);
+});

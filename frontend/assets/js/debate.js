@@ -21,6 +21,7 @@
   function toast(message){ if(typeof window.toast==='function') window.toast('info',message); else console.info(message); }
   function setTab(tab){
     shell.dataset.mainTab = tab;
+    $('debate-view').hidden = tab !== 'debate';
     nav.querySelectorAll('.main-tab').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.tab===tab)));
     if(tab==='question') $('question-input')?.focus({preventScroll:true});
   }

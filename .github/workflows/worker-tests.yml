@@ -4,11 +4,15 @@ on:
   push:
     paths:
       - "cloudflare/rahbar-ai-api/worker.js"
+      - "frontend/assets/js/**"
       - "tests/**"
       - ".github/workflows/worker-tests.yml"
   pull_request:
     paths:
       - "cloudflare/rahbar-ai-api/worker.js"
+      - "frontend/assets/js/**"
+      - "frontend/index.html"
+      - "frontend/assets/css/debate.css"
       - "tests/**"
       - ".github/workflows/worker-tests.yml"
   workflow_dispatch:
@@ -28,5 +32,7 @@ jobs:
           node-version: 22
       - name: Check Worker JavaScript syntax
         run: node --check cloudflare/rahbar-ai-api/worker.js
+      - name: Check frontend JavaScript syntax
+        run: node --check frontend/assets/js/app.js && node --check frontend/assets/js/debate.js
       - name: Run Worker source regression tests
         run: node --test tests/*.test.mjs
