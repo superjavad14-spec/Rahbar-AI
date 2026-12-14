@@ -489,18 +489,46 @@ function officialPageText(html) {
     .replace(/\n{3,}/g, "\n\n").trim();
   return { title:title || "صفحه رسمی KHAMENEI.IR", text:text.slice(0, 10000) };
 }
-async function fetchOfficialKhameneiPage(initialUrl) {
+async function fetchOfficialKhameneiPage(initialUrl, parentSignal) {
   let current = officialKhameneiUrl(initialUrl);
   if (!current) return null;
   let cookieHeader = new URL(current).hostname === "farsi.khamenei.ir" ? martyrSiteCookieHeader : "";
   for (let hop = 0; hop < 4; hop++) {
+    if (parentSignal && parentSignal.aborted) throw parentSignal.reason || new Error("official_page_request_aborted");
     const headers = {
       "Accept": "text/html,application/xhtml+xml",
       "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.0.0 Safari/537.36",
       "Referer": "https://farsi.khamenei.ir/search"
     };
     if (cookieHeader && new URL(current).hostname === "farsi.khamenei.ir") headers.Cookie = cookieHeader;
-    const r = await fetch(current, { headers:headers, redirect:"manual", signal:AbortSignal.timeout(8000) });
+
+    let r = null;
+    let fetchError = null;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const timeoutSignal = AbortSignal.timeout(attempt === 0 ? 9000 : 5500);
+      const signal = parentSignal ? AbortSignal.any([parentSignal, timeoutSignal]) : timeoutSignal;
+      try {
+        r = await fetch(current, { headers:headers, redirect:"manual", signal:signal });
+        break;
+      } catch (error) {
+        fetchError = error;
+        if (parentSignal && parentSignal.aborted) throw error;
+        const retryable = error && (
+          error.name === "TimeoutError" ||
+          error.name === "AbortError" ||
+          error instanceof TypeError
+        );
+        if (!retryable || attempt === 1) throw error;
+        console.warn("official_page_fetch_retry", JSON.stringify({
+          attempt:attempt + 1,
+          host:new URL(current).hostname,
+          reason:error.name || "network_error"
+        }));
+        await new Promise(function (resolve) { setTimeout(resolve, 300); });
+      }
+    }
+    if (!r) throw fetchError || new Error("official_page_fetch_failed");
+
     const setCookie = r.headers.get("set-cookie") || "";
     if (setCookie) {
       const parts = setCookie.split(/,(?=[^;,]+=)/).map(function (x) { return x.split(";")[0].trim(); }).filter(Boolean);
@@ -532,7 +560,7 @@ async function fetchOfficialKhameneiPage(initialUrl) {
   }
   return null;
 }
-async function getKhameneiDocs(question) {
+async function getKhameneiDocs(question, parentSignal) {
   const key = norm(question).slice(0, 240);
   const cached = martyrSearchCache.get(key);
   if (cached && Date.now() - cached.at < MARTYR_CACHE_TTL) return cached.docs;
@@ -543,8 +571,9 @@ async function getKhameneiDocs(question) {
     return [];
   }
   const pages = await Promise.all(urls.slice(0, 8).map(function (url) {
-    return fetchOfficialKhameneiPage(url).catch(function (e) {
-      console.warn("official_page_fetch_failed", String(e).slice(0, 120));
+    return fetchOfficialKhameneiPage(url, parentSignal).catch(function (error) {
+      if (parentSignal && parentSignal.aborted) throw error;
+      console.warn("official_page_fetch_failed", String(error).slice(0, 120));
       return null;
     });
   }));
@@ -555,7 +584,6 @@ async function getKhameneiDocs(question) {
   }
   return docs;
 }
-
 async function getDocs(){if(cache&&Date.now()-cacheAt<300000)return cache;var stale=cache;try{var r=await fetch(SOURCE_URL,{signal:AbortSignal.timeout(8000),cf:{cacheTtl:300,cacheEverything:true}});if(!r.ok)throw Error("منابع بارگذاری نشدند: "+r.status);var j=await r.json();if(!Array.isArray(j.sources))throw Error("ساختار منابع نامعتبر است");var fresh=j.sources.filter(function(x){return x&&x.text;}).map(function(x){return{title:String(x.title||"سند بدون عنوان"),type:String(x.type||"سند"),text:String(x.text),date:dateOf(String(x.title||"")+" "+String(x.text||""))};});if(!fresh.length)throw Error("فهرست منابع خالی است");cache=fresh;cacheAt=Date.now();return cache;}catch(e){if(stale&&stale.length){console.error("source_fetch_failed_using_stale_cache",String(e).slice(0,160));return stale;}throw e;}}
 function search(q,docs){
  var query=Array.from(new Set(tok(q))),expanded=new Map(),vocab=new Set(),normalized=norm(q);
@@ -900,7 +928,7 @@ var chatDeadline=AbortSignal.timeout(50000);
 try{
 var isMartyr=b.assistant==="leader-martyr";
 var docs;
-if(isMartyr){docs=await getKhameneiDocs(q);}else{docs=await getDocs();}
+if(isMartyr){docs=await getKhameneiDocs(q,AbortSignal.any([request.signal,chatDeadline]));}else{docs=await getDocs();}
 var matches=search(q,docs);
 var feedbackGuidance=isMartyr?"":await getFeedbackGuidance(env);
 if(!matches.length)return reply({answer:isMartyr?"در جست‌وجوی زنده منابع رسمی khamenei.ir صفحه‌ای با ارتباط کافی با این پرسش پیدا نشد. می‌توانید موضوع یا عبارت دقیق‌تری مطرح کنید.":"در منابع بارگذاری‌شده، سندی با ارتباط متنی کافی با این پرسش پیدا نشد. لطفاً پرسش را با واژه‌های دقیق‌تر یا نام موضوع مطرح کنید.",references:[],source:"",model:MODEL,retrieved_chunks:0,evidence_validated:false,question_type:qtype(q),follow_up_questions:[],assistant:isMartyr?"leader-martyr":"leader-current"});
@@ -908,7 +936,7 @@ var selected=[],ctxLen=0;
 for(var i=0;i<matches.length;i++){var d=matches[i],block="شناسه: R"+(selected.length+1)+"\nعنوان: "+d.title+"\nنوع: "+d.type+(d.date?"\nتاریخ: "+String(d.date):"")+(d.url?"\nنشانی رسمی: "+d.url:"")+"\nمتن منبع:\n"+d.text.slice(0,6000);if(ctxLen+block.length>32000&&selected.length>=3)continue;selected.push(Object.assign({},d,{id:"R"+(selected.length+1),block:block}));ctxLen+=block.length+20;if(selected.length>=12)break;}
 var hist=historyOf(b.history),context=selected.map(function(x){return x.block;}).join("\n\n----------------\n\n");
 var prompt=["نوع پرسش: "+qtype(q),feedbackGuidance?("راهنمای بهبود بر پایه بازخوردهای اخیر:\n"+feedbackGuidance):"",hist?"گفتگوی قبلی فقط برای فهم ارجاع‌هاست و منبع factual نیست:\n"+hist:"","منابع بازیابی‌شده ممکن است شامل سند نامرتبط باشند. فقط شواهد واقعاً پشتیبان را انتخاب کن.",context,"پرسش فعلی:\n"+q,"خروجی فقط JSON و دقیقاً با این ساختار باشد: {\"answer\":\"متن پاسخ\",\"insufficient_evidence\":false,\"evidence\":[{\"source_id\":\"R1\",\"quote\":\"نقل‌قول دقیق منبع\"}],\"follow_up_questions\":[]}. answer پاسخ کامل باشد. evidence فقط شناسه‌های معتبر R و نقل‌قول مستقیم و دقیق از متن همان منبع داشته باشد. شناسه یا نقل‌قول ساختگی نساز."].filter(Boolean).join("\n\n");
-var systemPrompt=(isMartyr?RULES.concat(MARTYR_RULES):RULES).join("\n");
+var systemPrompt=isMartyr?RULES+"\n"+MARTYR_RULES:RULES;
 var geminiUrl="https://generativelanguage.googleapis.com/v1beta/models/"+MODEL+":generateContent";
 var geminiPayload=JSON.stringify({systemInstruction:{parts:[{text:systemPrompt}]},contents:[{role:"user",parts:[{text:prompt}]}],generationConfig:{temperature:0.1,maxOutputTokens:2200,responseMimeType:"application/json",responseSchema:{type:"OBJECT",properties:{answer:{type:"STRING"},insufficient_evidence:{type:"BOOLEAN"},evidence:{type:"ARRAY",items:{type:"OBJECT",properties:{source_id:{type:"STRING"},quote:{type:"STRING"}},required:["source_id","quote"]}},follow_up_questions:{type:"ARRAY",items:{type:"STRING"}}},required:["answer","insufficient_evidence","evidence","follow_up_questions"]}}});
 var geminiHeaders={"x-goog-api-key":env.GEMINI_API_KEY,"Content-Type":"application/json"};
