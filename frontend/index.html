@@ -268,6 +268,32 @@
         </div>
       </section>
 
+      <section class="debate-view" id="debate-view" hidden aria-labelledby="debate-title">
+        <div class="debate-wrap">
+          <header class="debate-heading"><h1 id="debate-title">مناظره‌گر</h1><p>موضوع را تعیین کنید و استدلال‌ها را از چند زاویه بسنجید.</p></header>
+          <section class="debate-setup" id="debate-setup">
+            <div class="debate-card">
+              <h2>موضوع و شیوه مناظره</h2>
+              <div class="debate-field"><label for="debate-topic">موضوع مناظره</label><textarea class="debate-textarea" id="debate-topic" maxlength="1000" placeholder="مثلاً: آیا آموزش حضوری از آموزش مجازی مؤثرتر است؟"></textarea></div>
+              <div class="debate-field"><span>حالت مناظره</span><div class="debate-mode-row"><button class="debate-mode-btn" type="button" data-debate-mode="auto" aria-pressed="true">ربات با ربات</button><button class="debate-mode-btn" type="button" data-debate-mode="interactive" aria-pressed="false">من با ربات</button></div><p class="debate-help" id="debate-mode-description">دو یا سه ربات با مواضع و تنظیمات مستقل بحث می‌کنند؛ شما می‌توانید هر لحظه اجرا را متوقف کنید.</p></div>
+              <div class="debate-field" id="debate-agent-count-wrap"><label for="debate-agent-count">تعداد شرکت‌کنندگان ربات</label><select class="debate-select" id="debate-agent-count"><option value="2">۲ ربات</option><option value="3">۳ ربات</option></select></div>
+              <div class="debate-field" id="debate-user-position-wrap" hidden><label for="debate-user-position">موضع شما</label><select class="debate-select" id="debate-user-position"><option value="support">موافق موضوع</option><option value="oppose">مخالف موضوع</option><option value="neutral">موضع میانه / نیازمند بررسی</option></select></div>
+              <div class="debate-field"><label for="debate-max-rounds">حداکثر دور مناظره</label><select class="debate-select" id="debate-max-rounds"><option value="2">۲ دور</option><option value="3">۳ دور</option><option value="4" selected>۴ دور</option><option value="5">۵ دور</option><option value="6">۶ دور</option><option value="7">۷ دور</option><option value="8">۸ دور</option></select><p class="debate-help">این مقدار سقف اجراست؛ مناظره خودکار می‌تواند زودتر پایان یابد.</p></div>
+            </div>
+            <div class="debate-card"><h2>تنظیمات مستقل شرکت‌کنندگان</h2><div class="debate-grid" id="debate-agent-configs"></div><p class="debate-note">مدل پاسخ‌گو به‌صورت خودکار از میان سرویس‌های پیکربندی‌شده انتخاب می‌شود. در این نسخه، منابع بیرونی، استناد، داور مستقل، تاریخچه دائمی و محاسبه هزینه فعال نیستند. خروجی مناظره شبیه‌سازی است و لزوماً بیانگر واقعیت نیست.</p><div class="debate-actions" style="margin-top:14px"><button class="debate-button primary" id="debate-start" type="button">شروع مناظره</button></div></div>
+          </section>
+          <section class="debate-live" id="debate-live" hidden>
+            <div class="debate-card">
+              <div class="debate-live-head"><h2 id="debate-live-title">مناظره</h2><span class="debate-status" id="debate-status" role="status" aria-live="polite">آماده</span></div>
+              <div class="debate-transcript" id="debate-transcript"><p class="debate-empty">هنوز گفت‌وگویی آغاز نشده است.</p></div>
+              <div class="debate-live-actions" style="margin-top:14px"><button class="debate-button danger" id="debate-stop" type="button" hidden>توقف فوری</button><button class="debate-button primary" id="debate-finish" type="button">پایان و دریافت گزارش</button><button class="debate-button" id="debate-back-setup" type="button">بازگشت به تنظیمات</button><button class="debate-button" id="debate-reset" type="button">مناظره تازه</button></div>
+              <form class="debate-user-reply" id="debate-user-reply" hidden style="margin-top:16px"><label for="debate-user-input">نوبت شما</label><textarea class="debate-textarea" id="debate-user-input" maxlength="4000" placeholder="استدلال یا پاسخ خود را بنویسید…"></textarea><button class="debate-button primary" id="debate-send-reply" type="submit">ارسال پاسخ</button></form>
+              <section class="debate-report" id="debate-report" hidden style="margin-top:16px"></section>
+            </div>
+          </section>
+        </div>
+      </section>
+
     </main>
 
     <!-- ═══════════════ کادر ورودی (دائمی پایین صفحه) ═══════════════ -->
