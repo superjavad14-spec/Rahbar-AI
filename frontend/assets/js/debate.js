@@ -170,7 +170,7 @@
   $('debate-stop').addEventListener('click',()=>{if(state.controller){state.stopped=true;state.controller.abort();}});
   $('debate-finish').addEventListener('click',async()=>{if(state.busy)return;await makeReport();});
   $('debate-reset').addEventListener('click',()=>{if(state.busy){toast('ابتدا اجرا را متوقف کنید.');return;}live.hidden=true;setup.hidden=false;state.transcript=[];});
-  $('debate-reply-form').addEventListener('submit',e=>{e.preventDefault();runInteractiveTurn(replyInput.value);});
+  $('debate-user-reply').addEventListener('submit',e=>{e.preventDefault();runInteractiveTurn(replyInput.value);});
   $('debate-back-setup').addEventListener('click',()=>{if(state.busy)return;live.hidden=true;setup.hidden=false;});
   setMode('auto');
   shell.dataset.mainTab='question';
