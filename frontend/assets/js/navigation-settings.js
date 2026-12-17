@@ -124,6 +124,10 @@
   function currentRoute(){return clean(location.pathname.startsWith(base)?location.pathname.slice(base.length-1):location.pathname);}
   function back() {
     const route=currentRoute();
+    if((route==='/Debate'||route==='/Discussion') && window.__debateIsActive){
+      if(!window.confirm('مناظره یا مباحثه در حال اجراست. توقف شود و نشست برای ادامه بعدی حفظ بماند؟')) return;
+      if(typeof window.__stopDaneshDebate==='function') window.__stopDaneshDebate();
+    }
     if(route==='/Setting/Account'||route==='/Setting/Theme'||route==='/Setting/Support'||route==='/Setting/Plan') return navigate('/Setting',true);
     if(route!=='/') return navigate('/',true);
     if(history.state && history.state.route) history.back();
