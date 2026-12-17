@@ -19,7 +19,9 @@
     let p = String(value || '/');
     if (p.startsWith(base)) p = p.slice(base.length - 1);
     if (!p || p === '/index.html') return '/';
-    p = p.split('?')[0].replace(/\\/+$/,'') || '/';
+    p = p.split('?')[0];
+    while (p.length > 1 && p.endsWith('/')) p = p.slice(0,-1);
+    if (!p) p = '/';
     return routes.includes(p) ? p : '/';
   };
   function urlFor(route){ return base + (route === '/' ? '' : route.slice(1)); }
