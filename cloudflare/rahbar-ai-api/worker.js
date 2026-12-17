@@ -584,6 +584,95 @@ async function getKhameneiDocs(question, parentSignal) {
   }
   return docs;
 }
+
+/* Official EMAM.COM retrieval: discover pages from the site's sitemap and same-origin links. */
+const emamSearchCache = new Map();
+function officialEmamUrl(value) {
+  try {
+    const u = new URL(String(value || ""));
+    const host = u.hostname.toLowerCase();
+    if ((u.protocol !== "https:" && u.protocol !== "http:") ||
+        !(host === "emam.com" || host.endsWith(".emam.com")) || u.username || u.password) return "";
+    if (/\.(?:pdf|mp3|mp4|m4a|jpg|jpeg|png|gif|webp|zip|rar|woff2?|ttf)$/i.test(u.pathname)) return "";
+    u.protocol = "https:"; u.hash = "";
+    return u.href;
+  } catch (e) { return ""; }
+}
+function emamLinks(markup, baseUrl) {
+  const found = [], re = /<(?:loc|a)\b[^>]*(?:href\s*=\s*["']([^"']+)["']|>([^<]+)<\/loc>)/gi;
+  let m;
+  while ((m = re.exec(String(markup || ""))) !== null) {
+    const raw = decodeHtmlEntities(m[1] || m[2] || "").trim();
+    if (!raw) continue;
+    const safe = officialEmamUrl(new URL(raw, baseUrl).href);
+    if (safe && !found.includes(safe)) found.push(safe);
+  }
+  return found;
+}
+async function getEmamDocs(question, parentSignal) {
+  const key = norm(question).slice(0, 240), cached = emamSearchCache.get(key);
+  if (cached && Date.now() - cached.at < MARTYR_CACHE_TTL) return cached.docs;
+  const base = "https://emam.com/";
+  const headers = {"Accept":"text/html,application/xhtml+xml,application/xml","User-Agent":"Mozilla/5.0 (compatible; DaneshPajouh/1.0)"};
+  const signal = parentSignal ? AbortSignal.any([parentSignal, AbortSignal.timeout(18000)]) : AbortSignal.timeout(18000);
+  const candidates = new Set();
+  let sitemapOk = false;
+  try {
+    const r = await fetch(base + "sitemap.xml", {headers, signal});
+    if (r.ok) {
+      sitemapOk = true;
+      const xml = await r.text();
+      let urls = emamLinks(xml, base);
+      const nested = urls.filter(x => /\.xml(?:\?|$)/i.test(x)).slice(0, 4);
+      urls = urls.filter(x => !/\.xml(?:\?|$)/i.test(x));
+      for (const nestedUrl of nested) {
+        try {
+          const nr = await fetch(nestedUrl, {headers, signal});
+          if (nr.ok) emamLinks(await nr.text(), nestedUrl).forEach(x => urls.push(x));
+        } catch (e) {}
+      }
+      urls.forEach(x => candidates.add(x));
+    }
+  } catch (e) {
+    if (parentSignal && parentSignal.aborted) throw e;
+  }
+  try {
+    const r = await fetch(base, {headers, signal});
+    if (r.ok) emamLinks(await r.text(), base).forEach(x => candidates.add(x));
+  } catch (e) {
+    if (parentSignal && parentSignal.aborted) throw e;
+  }
+  const terms = tok(question);
+  const ranked = Array.from(candidates).filter(u => {
+    const p = new URL(u).pathname;
+    return !/\/(?:login|register|contactus|tag|category)\/?$/i.test(p) && !/\.xml$/i.test(p);
+  }).map(url => {
+    const pathTokens = tok(decodeURIComponent(new URL(url).pathname.replace(/[-_/]/g, " ")));
+    const hits = terms.filter(t => pathTokens.includes(t)).length;
+    return {url, score:hits};
+  }).sort((a,b) => b.score-a.score);
+  const selected = ranked.slice(0, 10);
+  const pages = await Promise.all(selected.map(async item => {
+    try {
+      const r = await fetch(item.url, {headers, signal});
+      if (!r.ok || !officialEmamUrl(r.url || item.url)) return null;
+      const type = r.headers.get("content-type") || "";
+      if (type && !/text\/html|application\/xhtml\+xml/i.test(type)) return null;
+      const parsed = officialPageText(await r.text());
+      if (parsed.text.length < 120) return null;
+      return {title:parsed.title, type:"صفحه رسمی EMAM.COM", text:parsed.text, url:officialEmamUrl(r.url || item.url), date:dateOf(parsed.title+" "+parsed.text)};
+    } catch (e) {
+      if (parentSignal && parentSignal.aborted) throw e;
+      return null;
+    }
+  }));
+  const docs = pages.filter(Boolean);
+  if (docs.length || sitemapOk) {
+    if (emamSearchCache.size >= MARTYR_CACHE_MAX) emamSearchCache.delete(emamSearchCache.keys().next().value);
+    emamSearchCache.set(key, {at:Date.now(), docs});
+  }
+  return docs;
+}
 async function getDocs(){if(cache&&Date.now()-cacheAt<300000)return cache;var stale=cache;try{var r=await fetch(SOURCE_URL,{signal:AbortSignal.timeout(8000),cf:{cacheTtl:300,cacheEverything:true}});if(!r.ok)throw Error("منابع بارگذاری نشدند: "+r.status);var j=await r.json();if(!Array.isArray(j.sources))throw Error("ساختار منابع نامعتبر است");var fresh=j.sources.filter(function(x){return x&&x.text;}).map(function(x){return{title:String(x.title||"سند بدون عنوان"),type:String(x.type||"سند"),text:String(x.text),date:dateOf(String(x.title||"")+" "+String(x.text||""))};});if(!fresh.length)throw Error("فهرست منابع خالی است");cache=fresh;cacheAt=Date.now();return cache;}catch(e){if(stale&&stale.length){console.error("source_fetch_failed_using_stale_cache",String(e).slice(0,160));return stale;}throw e;}}
 function search(q,docs){
  var query=Array.from(new Set(tok(q))),expanded=new Map(),vocab=new Set(),normalized=norm(q);
@@ -916,6 +1005,7 @@ if(u.pathname==="/api/auth/me"&&request.method==="GET")return handleEitaaMe(requ
 if(u.pathname==="/api/auth/logout"&&request.method==="POST")return handleEitaaLogout(request,env);
 
 if(u.pathname==="/health/leader-martyr"&&request.method==="GET"){try{var liveDocs=await getKhameneiDocs("عدالت اجتماعی و آزادی");return reply({ok:liveDocs.length>0,assistant:"leader-martyr",source_domain:"khamenei.ir",live_pages:liveDocs.length,cache_ttl_seconds:300,search_mode:"official-multi-query-primary-documents",status:liveDocs.length?"ready":"no-live-pages"},liveDocs.length?200:503);}catch(e){return reply({ok:false,assistant:"leader-martyr",source_domain:"khamenei.ir",error:"دسترسی به آرشیو رسمی ممکن نشد."},503);}}
+if(u.pathname==="/health/emam"&&request.method==="GET"){try{var emamDocs=await getEmamDocs("عدالت اجتماعی و استقلال");return reply({ok:emamDocs.length>0,assistant:"emam",source_domain:"emam.com",live_pages:emamDocs.length,cache_ttl_seconds:300,status:emamDocs.length?"ready":"no-live-pages"},emamDocs.length?200:503);}catch(e){return reply({ok:false,assistant:"emam",source_domain:"emam.com",error:"دسترسی به آرشیو رسمی ممکن نشد."},503);}}
 if(u.pathname==="/health"&&request.method==="GET"){try{var ds=await getDocs();return reply({ok:true,service:"rahbar-ai-api",status:"chat-ready",source_files:new Set(ds.map(function(x){return x.title;})).size,source_chunks:ds.length,retrieval:"hybrid-keyword-synonym-fuzzy",evidence_validation:true,model:MODEL});}catch(e){return reply({ok:false,service:"rahbar-ai-api",status:"sources-unavailable",detail:String(e).slice(0,180)},503);}}
 if(u.pathname==="/api/feedback"&&request.method==="POST")return handleFeedback(request,env);
 if(u.pathname==="/api/debate/respond"&&request.method==="POST")return handleDebate(request,env);
@@ -927,16 +1017,19 @@ var startedAt=Date.now();
 var chatDeadline=AbortSignal.timeout(50000);
 try{
 var isMartyr=b.assistant==="leader-martyr";
+var isEmam=b.assistant==="emam";
 var docs;
-if(isMartyr){docs=await getKhameneiDocs(q,AbortSignal.any([request.signal,chatDeadline]));}else{docs=await getDocs();}
+if(isMartyr){docs=await getKhameneiDocs(q,AbortSignal.any([request.signal,chatDeadline]));}
+else if(isEmam){docs=await getEmamDocs(q,AbortSignal.any([request.signal,chatDeadline]));}
+else{docs=await getDocs();}
 var matches=search(q,docs);
 var feedbackGuidance=isMartyr?"":await getFeedbackGuidance(env);
-if(!matches.length)return reply({answer:isMartyr?"در جست‌وجوی زنده منابع رسمی khamenei.ir صفحه‌ای با ارتباط کافی با این پرسش پیدا نشد. می‌توانید موضوع یا عبارت دقیق‌تری مطرح کنید.":"در منابع بارگذاری‌شده، سندی با ارتباط متنی کافی با این پرسش پیدا نشد. لطفاً پرسش را با واژه‌های دقیق‌تر یا نام موضوع مطرح کنید.",references:[],source:"",model:MODEL,retrieved_chunks:0,evidence_validated:false,question_type:qtype(q),follow_up_questions:[],assistant:isMartyr?"leader-martyr":"leader-current"});
+if(!matches.length)return reply({answer:isMartyr?"در جست‌وجوی زنده منابع رسمی khamenei.ir صفحه‌ای با ارتباط کافی با این پرسش پیدا نشد. می‌توانید موضوع یا عبارت دقیق‌تری مطرح کنید.":isEmam?"در صفحات قابل بازیابی از آرشیو رسمی emam.com شاهد متنی کافی برای این پرسش پیدا نشد. عبارت یا موضوع دقیق‌تری را امتحان کنید.":"در منابع بارگذاری‌شده، سندی با ارتباط متنی کافی با این پرسش پیدا نشد. لطفاً پرسش را با واژه‌های دقیق‌تر یا نام موضوع مطرح کنید.",references:[],source:"",model:MODEL,retrieved_chunks:0,evidence_validated:false,question_type:qtype(q),follow_up_questions:[],assistant:isMartyr?"leader-martyr":isEmam?"emam":"leader-current"});
 var selected=[],ctxLen=0;
 for(var i=0;i<matches.length;i++){var d=matches[i],block="شناسه: R"+(selected.length+1)+"\nعنوان: "+d.title+"\nنوع: "+d.type+(d.date?"\nتاریخ: "+String(d.date):"")+(d.url?"\nنشانی رسمی: "+d.url:"")+"\nمتن منبع:\n"+d.text.slice(0,6000);if(ctxLen+block.length>32000&&selected.length>=3)continue;selected.push(Object.assign({},d,{id:"R"+(selected.length+1),block:block}));ctxLen+=block.length+20;if(selected.length>=12)break;}
 var hist=historyOf(b.history),context=selected.map(function(x){return x.block;}).join("\n\n----------------\n\n");
 var prompt=["نوع پرسش: "+qtype(q),feedbackGuidance?("راهنمای بهبود بر پایه بازخوردهای اخیر:\n"+feedbackGuidance):"",hist?"گفتگوی قبلی فقط برای فهم ارجاع‌هاست و منبع factual نیست:\n"+hist:"","منابع بازیابی‌شده ممکن است شامل سند نامرتبط باشند. فقط شواهد واقعاً پشتیبان را انتخاب کن.",context,"پرسش فعلی:\n"+q,"خروجی فقط JSON و دقیقاً با این ساختار باشد: {\"answer\":\"متن پاسخ\",\"insufficient_evidence\":false,\"evidence\":[{\"source_id\":\"R1\",\"quote\":\"نقل‌قول دقیق منبع\"}],\"follow_up_questions\":[]}. answer پاسخ کامل باشد. evidence فقط شناسه‌های معتبر R و نقل‌قول مستقیم و دقیق از متن همان منبع داشته باشد. شناسه یا نقل‌قول ساختگی نساز."].filter(Boolean).join("\n\n");
-var systemPrompt=isMartyr?RULES+"\n"+MARTYR_RULES:RULES;
+var systemPrompt=(isMartyr||isEmam)?RULES+"\n"+(isMartyr?MARTYR_RULES:"برای ادعاهای factual فقط از صفحات رسمی بازیابی‌شده از دامنه emam.com استفاده کن."):RULES;
 var geminiUrl="https://generativelanguage.googleapis.com/v1beta/models/"+MODEL+":generateContent";
 var geminiPayload=JSON.stringify({systemInstruction:{parts:[{text:systemPrompt}]},contents:[{role:"user",parts:[{text:prompt}]}],generationConfig:{temperature:0.1,maxOutputTokens:2200,responseMimeType:"application/json",responseSchema:{type:"OBJECT",properties:{answer:{type:"STRING"},insufficient_evidence:{type:"BOOLEAN"},evidence:{type:"ARRAY",items:{type:"OBJECT",properties:{source_id:{type:"STRING"},quote:{type:"STRING"}},required:["source_id","quote"]}},follow_up_questions:{type:"ARRAY",items:{type:"STRING"}}},required:["answer","insufficient_evidence","evidence","follow_up_questions"]}}});
 var geminiHeaders={"x-goog-api-key":env.GEMINI_API_KEY,"Content-Type":"application/json"};
