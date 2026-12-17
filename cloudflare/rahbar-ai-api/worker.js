@@ -195,6 +195,15 @@ const MARTYR_RULES = [
   "این دستیار یک ابزار پژوهشی مستقل است و نمایندگی رسمی یا بیان نظر از جانب شخص یا نهادی را ادعا نمی‌کند."
 ].join("\n");
 
+const EMAM_RULES = [
+  "این دستیار فقط برای پژوهش درباره اندیشه، آثار و مواضع امام خمینی است.",
+  "هرگز امام خمینی را «رهبر شهید» ننام و این عنوان را به ایشان نسبت نده. امام خمینی و آیت‌الله سیدعلی خامنه‌ای دو شخصیت تاریخی متفاوت‌اند؛ اطلاعات و سخنان آن‌ها را با یکدیگر خلط نکن.",
+  "برای ادعاهای factual فقط از صفحات رسمی بازیابی‌شده از دامنه emam.com استفاده کن؛ دانش داخلی مدل یا منابع دیگر شاهد محسوب نمی‌شوند.",
+  "در پیشنهاد پرسش‌های مشابه و پرسش‌های پیگیری نیز فقط از عنوان‌ها و تعبیرهای مربوط به امام خمینی استفاده کن؛ از عبارت «رهبر شهید» و ارجاع به دستیار رهبر شهید استفاده نکن.",
+  "میان متن مستقیم امام خمینی، توضیح گردآورندگان و تحلیل‌های بعدی تفاوت بگذار. مطالب تدوینی یا تحلیلی را به امام نسبت نده.",
+  "اگر سند کافی پیدا نشد، محدودیت آرشیو را صریح بگو و پاسخ حدسی نساز."
+].join("\n");
+
 const MARTYR_CACHE_TTL = 5 * 60 * 1000;
 const MARTYR_CACHE_MAX = 32;
 const martyrSearchCache = new Map();
@@ -317,6 +326,39 @@ function officialSearchQueries(question) {
   }
 
   return variants.slice(0, 4);
+}
+
+async function extractEmamKeywords(question, env, parentSignal) {
+  const fallback = officialSearchQueries(question);
+  if (!env || !env.GEMINI_API_KEY) return fallback;
+  const prompt = "از پرسش زیر ۳ تا ۶ کلیدواژه یا عبارت جست‌وجوی دقیق فارسی استخراج کن. نام اشخاص، موضوع اصلی، مفاهیم محوری و مترادف‌های مناسب را در نظر بگیر. عبارت‌های طولانی و کلمات دستوری را حذف کن. فقط JSON با کلید keywords و آرایه‌ای از رشته‌ها برگردان.\nپرسش: " + String(question).slice(0, 3000);
+  const signal = parentSignal ? AbortSignal.any([parentSignal, AbortSignal.timeout(9000)]) : AbortSignal.timeout(9000);
+  try {
+    const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + MODEL + ":generateContent", {
+      method:"POST",
+      headers:{"x-goog-api-key":env.GEMINI_API_KEY,"Content-Type":"application/json"},
+      body:JSON.stringify({
+        systemInstruction:{parts:[{text:"تو ابزار استخراج کلیدواژه برای جست‌وجوی آرشیو رسمی امام خمینی هستی. معنا را حفظ کن، موضوعات را با یکدیگر خلط نکن و فقط JSON معتبر تولید کن."}]},
+        contents:[{role:"user",parts:[{text:prompt}]}],
+        generationConfig:{temperature:0.1,maxOutputTokens:180,responseMimeType:"application/json",responseSchema:{type:"OBJECT",properties:{keywords:{type:"ARRAY",items:{type:"STRING"}}},required:["keywords"]}}
+      }),
+      signal
+    });
+    if (!response.ok) throw Error("emam_keyword_http_" + response.status);
+    const data = await response.json().catch(()=>({}));
+    const parts = data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts;
+    const parsed = parseModelJson(parts ? parts.map(x=>x.text||"").join("") : "");
+    const modelTerms = Array.isArray(parsed.keywords) ? parsed.keywords : [];
+    const cleaned = modelTerms.map(x=>String(x||"").replace(/\s+/g," ").trim()).filter(x=>x.length>=2&&x.length<=80);
+    if (!cleaned.length) throw Error("emam_keyword_empty");
+    const result = Array.from(new Set(cleaned.concat(fallback))).slice(0,6);
+    console.info("emam_keyword_extraction",JSON.stringify({count:cleaned.length,used_model:true}));
+    return result;
+  } catch (error) {
+    if (parentSignal && parentSignal.aborted) throw error;
+    console.warn("emam_keyword_extraction_fallback",String(error).slice(0,140));
+    return fallback;
+  }
 }
 
 async function discoverKhameneiUrls(question) {
@@ -621,15 +663,16 @@ function emamLinks(markup, baseUrl) {
   }
   return found;
 }
-async function getEmamDocs(question, parentSignal) {
+async function getEmamDocs(question, parentSignal, keywordTerms) {
   const key = norm(question).slice(0, 240), cached = emamSearchCache.get(key);
   if (cached && Date.now() - cached.at < MARTYR_CACHE_TTL) return cached.docs;
   const base = "https://emam.com/";
   const headers = {"Accept":"text/html,application/xhtml+xml,application/xml","User-Agent":"Mozilla/5.0 (compatible; DaneshPajouh/1.0)","Referer":"https://emam.com/"};
   const signal = parentSignal ? AbortSignal.any([parentSignal, AbortSignal.timeout(18000)]) : AbortSignal.timeout(18000);
   const candidates = new Set();
-  const queries = officialSearchQueries(question);
-  // Use EMAM.COM's own full-site search first; type=all includes all published content categories.
+  const modelTerms = Array.isArray(keywordTerms) ? keywordTerms.map(x=>String(x||"").trim()).filter(Boolean) : [];
+  const queries = Array.from(new Set((modelTerms.length ? [modelTerms.join(" "), ...modelTerms] : []).concat(officialSearchQueries(question)))).slice(0,6);
+  // Search the official site's own index using model-extracted keywords before fetching matching pages.
   const searchResults = await Promise.all(queries.slice(0,4).map(async queryText => {
     try {
       const searchUrl = base + "posts/search?q=" + encodeURIComponent(queryText) + "&type=all";
@@ -1062,18 +1105,23 @@ var chatDeadline=AbortSignal.timeout(50000);
 try{
 var isMartyr=b.assistant==="leader-martyr";
 var isEmam=b.assistant==="emam";
-var docs;
+var docs,emamKeywords=[];
 if(isMartyr){docs=await getKhameneiDocs(q,AbortSignal.any([request.signal,chatDeadline]));}
-else if(isEmam){docs=await getEmamDocs(q,AbortSignal.any([request.signal,chatDeadline]));}
+else if(isEmam){
+  var emamSignal=AbortSignal.any([request.signal,chatDeadline]);
+  emamKeywords=await extractEmamKeywords(q,env,emamSignal);
+  docs=await getEmamDocs(q,emamSignal,emamKeywords);
+}
 else{docs=await getDocs();}
-var matches=search(q,docs);
+var matches=search(isEmam&&emamKeywords.length?emamKeywords.join(" ")+" "+q:q,docs);
+if(isEmam&&!matches.length&&docs.length)matches=docs.slice(0,8);
 var feedbackGuidance=isMartyr?"":await getFeedbackGuidance(env);
 if(!matches.length)return reply({answer:isMartyr?"در جست‌وجوی زنده منابع رسمی khamenei.ir صفحه‌ای با ارتباط کافی با این پرسش پیدا نشد. می‌توانید موضوع یا عبارت دقیق‌تری مطرح کنید.":isEmam?"در صفحات قابل بازیابی از آرشیو رسمی emam.com شاهد متنی کافی برای این پرسش پیدا نشد. عبارت یا موضوع دقیق‌تری را امتحان کنید.":"در منابع بارگذاری‌شده، سندی با ارتباط متنی کافی با این پرسش پیدا نشد. لطفاً پرسش را با واژه‌های دقیق‌تر یا نام موضوع مطرح کنید.",references:[],source:"",model:MODEL,retrieved_chunks:0,evidence_validated:false,question_type:qtype(q),follow_up_questions:[],assistant:isMartyr?"leader-martyr":isEmam?"emam":"leader-current"});
 var selected=[],ctxLen=0;
 for(var i=0;i<matches.length;i++){var d=matches[i],block="شناسه: R"+(selected.length+1)+"\nعنوان: "+d.title+"\nنوع: "+d.type+(d.date?"\nتاریخ: "+String(d.date):"")+(d.url?"\nنشانی رسمی: "+d.url:"")+"\nمتن منبع:\n"+d.text.slice(0,6000);if(ctxLen+block.length>32000&&selected.length>=3)continue;selected.push(Object.assign({},d,{id:"R"+(selected.length+1),block:block}));ctxLen+=block.length+20;if(selected.length>=12)break;}
 var hist=historyOf(b.history),context=selected.map(function(x){return x.block;}).join("\n\n----------------\n\n");
 var prompt=["نوع پرسش: "+qtype(q),feedbackGuidance?("راهنمای بهبود بر پایه بازخوردهای اخیر:\n"+feedbackGuidance):"",hist?"گفتگوی قبلی فقط برای فهم ارجاع‌هاست و منبع factual نیست:\n"+hist:"","منابع بازیابی‌شده ممکن است شامل سند نامرتبط باشند. فقط شواهد واقعاً پشتیبان را انتخاب کن.",context,"پرسش فعلی:\n"+q,"خروجی فقط JSON و دقیقاً با این ساختار باشد: {\"answer\":\"متن پاسخ\",\"insufficient_evidence\":false,\"evidence\":[{\"source_id\":\"R1\",\"quote\":\"نقل‌قول دقیق منبع\"}],\"follow_up_questions\":[]}. answer پاسخ کامل باشد. evidence فقط شناسه‌های معتبر R و نقل‌قول مستقیم و دقیق از متن همان منبع داشته باشد. شناسه یا نقل‌قول ساختگی نساز."].filter(Boolean).join("\n\n");
-var systemPrompt=(isMartyr||isEmam)?RULES+"\n"+(isMartyr?MARTYR_RULES:"برای ادعاهای factual فقط از صفحات رسمی بازیابی‌شده از دامنه emam.com استفاده کن. این آرشیو ممکن است هم اسناد اولیه مانند متن صحیفه، سخنرانی، پیام و نامه و هم مطالب تحلیلی یا معرفی آثار داشته باشد. مطالب تحلیلی یا تدوینی را هرگز به امام خمینی نسبت نده؛ فقط سندی را شاهد مستقیم دیدگاه امام بدان که متن و عنوان آن به‌روشنی از بیانات، پیام، نامه یا نوشته خود ایشان حکایت کند. اگر نوع صفحه روشن نیست، انتساب مستقیم نده و محدودیت را توضیح بده."):RULES;
+var systemPrompt=(isMartyr||isEmam)?RULES+"\n"+(isMartyr?MARTYR_RULES:EMAM_RULES):RULES;
 var geminiUrl="https://generativelanguage.googleapis.com/v1beta/models/"+MODEL+":generateContent";
 var geminiPayload=JSON.stringify({systemInstruction:{parts:[{text:systemPrompt}]},contents:[{role:"user",parts:[{text:prompt}]}],generationConfig:{temperature:0.1,maxOutputTokens:2200,responseMimeType:"application/json",responseSchema:{type:"OBJECT",properties:{answer:{type:"STRING"},insufficient_evidence:{type:"BOOLEAN"},evidence:{type:"ARRAY",items:{type:"OBJECT",properties:{source_id:{type:"STRING"},quote:{type:"STRING"}},required:["source_id","quote"]}},follow_up_questions:{type:"ARRAY",items:{type:"STRING"}}},required:["answer","insufficient_evidence","evidence","follow_up_questions"]}}});
 var geminiHeaders={"x-goog-api-key":env.GEMINI_API_KEY,"Content-Type":"application/json"};
@@ -1134,7 +1182,7 @@ var answer=String(result.answer).replace(/\n{1,2}#{0,3}\s*(منابع|مراجع
 if(!verified.length)answer="در صفحات رسمی بازیابی‌شده، نقل‌قول مستقیم و قابل‌تأییدی برای پاسخ به این پرسش پیدا نشد. برای جلوگیری از نسبت‌دادن دیدگاه نادرست، پاسخ حدسی ارائه نمی‌کنم.";
 if(!answer)answer="در منابع بازیابی‌شده اطلاعات کافی برای پاسخ دقیق به این پرسش وجود ندارد.";
 var refs=Array.from(new Set(verified.map(function(x){return x.title;})));
-var references=isMartyr?verified.map(function(x){return{title:x.title,type:x.type||"منبع رسمی",url:x.url};}):refs;
+var references=(isMartyr||isEmam)?verified.map(function(x){return{title:x.title,type:x.type||"منبع رسمی",url:x.url};}):refs;
 var follow=Array.isArray(result.follow_up_questions)?Array.from(new Set(result.follow_up_questions.filter(function(x){return typeof x==="string";}).map(function(x){return x.trim();}).filter(function(x){return x.length>8&&x.length<180;}))).slice(0,2):[];
 
 
