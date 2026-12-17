@@ -58,6 +58,8 @@
   }
   function renderSettings(route) {
     hideMainViews();
+    const accountPage=$('account-dialog');
+    if(accountPage) accountPage.hidden=true;
     if(main) main.hidden=true;
     settingsView.hidden=false;
     if (nav) nav.hidden=true;
@@ -81,7 +83,8 @@
         '<button class="settings-item" data-route="/Setting/Support" type="button"><span class="settings-item-icon">؟</span><span class="settings-item-copy"><strong>پشتیبانی</strong><small>ارتباط با پشتیبانی دانش‌پژوه</small></span><span class="settings-chevron">‹</span></button>'+
         '</div><p class="settings-footnote">تنظیمات این نسخه در همین دستگاه اعمال می‌شوند؛ امکانات وابسته به سرویس خارجی تا زمان پیکربندی فعال نخواهند شد.</p>';
     } else if(route==='/Setting/Account') {
-      settingsContent.innerHTML = back + '<div class="settings-panel"><h2>حساب ایتا</h2><p>برای ورود یا مشاهده اطلاعات حساب از پنجره رسمی حساب استفاده کنید.</p><button type="button" class="settings-primary" id="settings-open-account">مدیریت حساب کاربری</button></div>';
+      settingsContent.innerHTML = back;
+      if(accountPage){accountPage.hidden=false;settingsContent.appendChild(accountPage);}
     } else if(route==='/Setting/Theme') {
       settingsContent.innerHTML = back + '<div class="settings-panel"><h2>حالت نمایش</h2><p>حالت روشن و تاریک برای کل برنامه ذخیره می‌شود.</p><div class="settings-theme-row"><span>تغییر حالت روشن / تاریک</span><button type="button" class="settings-primary" id="settings-theme-toggle">تغییر تم</button></div></div>';
     } else if(route==='/Setting/Plan') {
@@ -89,8 +92,7 @@
     } else if(route==='/Setting/Support') {
       settingsContent.innerHTML = back + '<div class="settings-panel"><h2>پشتیبانی</h2><p>در حال حاضر کانال پشتیبانی و اتصال ایتایار هنوز پیکربندی نشده است.</p><p class="settings-warning">ارسال پیام و شناسه کاربری به کانال تا زمان ارائه شناسه کانال و اطلاعات اتصال ایتایار غیرفعال است. هیچ اطلاعاتی به مقصد نامشخص ارسال نمی‌شود.</p></div>';
     }
-    const openAccount = () => { const t=$('account-trigger'); if(t)t.click(); };
-    $('settings-open-account')?.addEventListener('click',openAccount);
+    const openAccount = () => navigate('/Setting/Account');
     $('settings-account-open')?.addEventListener('click',openAccount);
     $('settings-theme-toggle')?.addEventListener('click',()=>{$('theme-toggle')?.click();});
     settingsContent.querySelectorAll('[data-route]').forEach(el=>el.addEventListener('click',()=>navigate(el.dataset.route)));
@@ -116,19 +118,37 @@
     else if(route==='/Debate'||route==='/Discussion') {
       hideMainViews();
       if(main) main.hidden=false;
-      if (nav) nav.hidden=true;
+      if (nav) nav.hidden=false;
       if ($('composer-dock')) $('composer-dock').hidden=true;
       shell.dataset.mainTab='debate';
       const debateView=$('debate-view');
       if(debateView) debateView.hidden=false;
       document.querySelectorAll('.main-tab').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.tab==='debate')));
+      updateTabIndicator();
       shell.dataset.view='debate';
       window.__dpRouteSync=true;
       if(route==='/Discussion') document.querySelector('[data-debate-mode="auto"]')?.click();
       else document.querySelector('[data-debate-mode="interactive"]')?.click();
       window.__dpRouteSync=false;
     }
+    animateRoute();
+    updateTabIndicator();
     updateBackButton();
+  }
+  function animateRoute(){
+    const target=shell.dataset.view==='settings'?settingsView:main;
+    if(!target || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
+    target.classList.remove('route-enter');
+    void target.offsetWidth;
+    target.classList.add('route-enter');
+    target.addEventListener('animationend',()=>target.classList.remove('route-enter'),{once:true});
+  }
+  function updateTabIndicator(){
+    const indicator=nav?.querySelector('.main-tab-indicator');
+    const selected=nav?.querySelector('.main-tab[aria-selected="true"]');
+    if(!indicator||!selected)return;
+    const left=selected.offsetLeft+selected.offsetWidth/2-indicator.offsetWidth/2;
+    indicator.style.transform='translateX('+left+'px)';
   }
   function currentRoute(){return clean(location.pathname.startsWith(base)?location.pathname.slice(base.length-1):location.pathname);}
   function back() {
@@ -173,5 +193,6 @@
     if(tab.dataset.tab==='debate') navigate('/Debate');
     else if(tab.dataset.tab==='question') navigate('/');
   });
+  window.addEventListener('resize',updateTabIndicator);
   window.DaneshPajouhNavigation={navigate,back};
 })();
