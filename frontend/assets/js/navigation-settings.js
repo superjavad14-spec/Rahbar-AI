@@ -131,11 +131,12 @@
   }
   function updateBackButton() {
     const route=currentRoute(), web=window.Eitaa?.WebApp, button=web?.BackButton;
-    if(!button)return;
-    if(route!=='/') {button.show();} else {button.hide();}
+    if(!button || typeof button.show!=='function' || typeof button.hide!=='function')return;
+    if(route!=='/') button.show();
+    else button.hide();
   }
   const web=window.Eitaa?.WebApp;
-  if(web?.BackButton?.onClick) web.BackButton.onClick(back);
+  if(web?.onEvent) web.onEvent('backButtonClicked', back);
   $('settings-trigger')?.addEventListener('click',()=>navigate('/Setting'));
   $('brand-home')?.addEventListener('click',event=>{event.preventDefault();navigate('/',true);});
   $('settings-back')?.addEventListener('click',back);
