@@ -83,8 +83,7 @@
     $('settings-theme-toggle')?.addEventListener('click',()=>{$('theme-toggle')?.click();});
     settingsContent.querySelectorAll('[data-route]').forEach(el=>el.addEventListener('click',()=>navigate(el.dataset.route)));
     settingsContent.querySelectorAll('[data-settings-back]').forEach(el=>el.addEventListener('click',()=>navigate('/Setting')));
-    $('settings-back')?.addEventListener('click',()=>navigate(route.startsWith('/Setting/')?'/Setting':'/'));
-  }
+      }
   function navigate(route, replace=false) {
     route=clean(route);
     setPath(route,replace);
@@ -98,8 +97,10 @@
       hideMainViews();
       if (nav) nav.hidden=true;
       if ($('composer-dock')) $('composer-dock').hidden=true;
-      const debateTab=document.querySelector('[data-tab="debate"]');
-      if(debateTab) debateTab.click();
+      shell.dataset.mainTab='debate';
+      const debateView=$('debate-view');
+      if(debateView) debateView.hidden=false;
+      document.querySelectorAll('.main-tab').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.tab==='debate')));
       shell.dataset.view='debate';
       if(route==='/Discussion') document.querySelector('[data-debate-mode="auto"]')?.click();
       else document.querySelector('[data-debate-mode="interactive"]')?.click();
@@ -138,7 +139,7 @@
   }
   document.addEventListener('click',event=>{
     const tab=event.target.closest('[data-tab]');
-    if(!tab)return;
+    if(!tab || !event.isTrusted)return;
     if(tab.dataset.tab==='debate') navigate('/Debate');
     else if(tab.dataset.tab==='question') navigate('/');
   });
