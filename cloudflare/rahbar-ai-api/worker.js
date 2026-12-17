@@ -962,7 +962,6 @@ async function handleDebate(request, env) {
       "نام شرکت‌کننده: "+agent.name,
       "نقش و موضع: "+stanceText,
       biasText,
-      logicText,
       "سطح علمی: "+levelText,
       "قدرت استدلال: "+agent.argument+"/100. "+argumentText,
       "منطق: "+agent.logic+"/100. "+logicText,
@@ -973,7 +972,7 @@ async function handleDebate(request, env) {
       "اگر واقعاً نکته تازه‌ای برای ادامه نمانده یا گفت‌وگو به جمع‌بندی طبیعی رسیده، مقدار continue را false قرار بده؛ در غیر این صورت true.",
       "فقط JSON معتبر با دو کلید text و continue برگردان؛ هیچ متن دیگری بیرون JSON ننویس."
     ].join("\n");
-    prompt = "موضوع مناظره: "+topic+"\nحالت: "+(mode==="auto"?"ربات با ربات":"کاربر با ربات")+"\nموضع کاربر: "+userPosition+"\nشماره دور: "+String(Math.max(1,Math.min(8,Number(body.round)||1)))+"\n\nگفت‌وگوی پیشین:\n"+transcript+"\n\n"+(userMessage?"پیام تازه کاربر:\n"+userMessage+"\n\n":"")+"اکنون نوبت پاسخ توست.";
+    prompt = "موضوع مناظره: "+topic+"\nحالت: "+(mode==="auto"?"ربات با ربات":"کاربر با ربات")+"\nموضع ربات: "+userPosition+"\nشماره دور: "+String(Math.max(1,Math.min(8,Number(body.round)||1)))+"\n\nگفت‌وگوی پیشین:\n"+transcript+"\n\n"+(userMessage?"پیام تازه کاربر:\n"+userMessage+"\n\n":"")+"اکنون نوبت پاسخ توست.";
   }
 
   const deadline = AbortSignal.timeout(55000);
