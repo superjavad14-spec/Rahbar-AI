@@ -135,6 +135,7 @@
     state.rounds=0;state.transcript=[];state.stopped=false;state.resumeRound=1;state.resumeAgentIndex=0;
     transcript.innerHTML='';reportBox.hidden=true;reportBox.innerHTML='';
     setup.hidden=true;live.hidden=false;replyBox.hidden=state.mode!=='interactive';
+    if(nav)nav.hidden=true;
     $('debate-live-title').textContent=state.mode==='auto'?'مباحثه ربات‌ها':'مناظره با ربات';
     $('debate-continue').hidden=true;
     return true;
@@ -204,9 +205,9 @@
   $('debate-stop').addEventListener('click',()=>{if(state.controller){state.stopped=true;state.controller.abort();}});
   $('debate-continue').addEventListener('click',()=>{if(state.mode==='auto'&&!state.busy)runDiscussion(true);});
   $('debate-finish').addEventListener('click',async()=>{if(!state.busy)await makeReport();});
-  $('debate-reset').addEventListener('click',()=>{if(state.busy){toast('ابتدا اجرا را متوقف کنید.');return;}live.hidden=true;setup.hidden=false;state.transcript=[];state.rounds=0;state.stopped=false;state.resumeRound=1;state.resumeAgentIndex=0;reportBox.hidden=true;});
+  $('debate-reset').addEventListener('click',()=>{if(state.busy){toast('ابتدا اجرا را متوقف کنید.');return;}live.hidden=true;setup.hidden=false;if(nav)nav.hidden=false;state.transcript=[];state.rounds=0;state.stopped=false;state.resumeRound=1;state.resumeAgentIndex=0;reportBox.hidden=true;});
   $('debate-user-reply').addEventListener('submit',e=>{e.preventDefault();runDebateTurn(replyInput.value);});
-  $('debate-back-setup').addEventListener('click',()=>{if(state.busy)return;live.hidden=true;setup.hidden=false;});
+  $('debate-back-setup').addEventListener('click',()=>{if(state.busy)return;live.hidden=true;setup.hidden=false;if(nav)nav.hidden=false;});
   setMode('interactive');
   shell.dataset.mainTab='question';
 })();
