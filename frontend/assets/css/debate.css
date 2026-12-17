@@ -68,10 +68,11 @@ span[data-value]{display:inline-block;min-width:34px;padding:0 8px;border:1px so
 .main-tabbar-inner{position:relative;width:min(420px,100%);display:grid;grid-template-columns:1fr 1fr;gap:7px;padding:6px 6px 11px;border:1px solid var(--glass-edge);border-radius:20px;background:var(--glass-2);box-shadow:var(--shadow-3);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);pointer-events:auto}
 .main-tab{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding-bottom:5px;border:0;border-radius:14px;background:transparent;color:var(--muted);font:inherit;font-size:var(--fs-md);font-weight:800;cursor:pointer;transition:color .28s var(--ease),transform .28s var(--ease)}
 .main-tab svg{width:19px;height:19px;transition:transform .32s var(--ease)}
-.main-tab[aria-selected=true]{color:var(--brand-ink)}
+.main-tab[aria-selected=true]{color:#fff}
 .main-tab[aria-selected=true] svg{transform:translateY(-1px) scale(1.06)}
-.main-tab-indicator{position:absolute;z-index:0;left:0;bottom:8px;width:9px;height:9px;border-radius:50%;background:linear-gradient(135deg,var(--brand-2),var(--brand));box-shadow:0 0 0 4px var(--brand-soft),0 3px 12px rgba(12,90,69,.28);transition:transform .48s cubic-bezier(.22,.8,.25,1),box-shadow .3s ease;pointer-events:none}
-[data-theme='dark'] .main-tab-indicator{background:linear-gradient(135deg,#35a879,#167451);box-shadow:0 0 0 4px rgba(38,121,90,.18),0 3px 12px rgba(0,0,0,.25)}
+.main-tab-indicator{position:absolute;z-index:0;left:0;top:6px;width:50%;height:46px;border-radius:14px;background:linear-gradient(135deg,var(--brand-2),var(--brand));box-shadow:0 5px 16px rgba(12,90,69,.24);transition:transform .48s cubic-bezier(.22,.8,.25,1),width .34s cubic-bezier(.22,.8,.25,1),height .34s ease,top .34s ease,box-shadow .3s ease;pointer-events:none}
+[data-theme='dark'] .main-tab-indicator{background:linear-gradient(135deg,#35a879,#167451);box-shadow:0 5px 16px rgba(0,0,0,.25)}
+@media(prefers-reduced-motion:reduce){.main-tab-indicator{transition:none}}
 .app-shell{padding-bottom:0}
 .app-shell[data-main-tab="debate"] .home-view,.app-shell[data-main-tab="debate"] .start-view,.app-shell[data-main-tab="debate"] .chat-view{display:none!important}
 .app-shell[data-main-tab="debate"] .debate-view{display:block}

@@ -54,16 +54,9 @@
             <span class="health-dot" aria-hidden="true"></span>
             <span class="health-label" id="health-label">در حال بررسی…</span>
           </button>
-          <button class="new-chat-btn" id="new-chat-btn" type="button" aria-label="گفت‌وگوی جدید" title="گفت‌وگوی جدید">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
-              <path d="M12 5v14M5 12h14" />
-            </svg>
-          </button>
           <span class="badge-version">نسخه آزمایشی</span>
-          <button class="account-trigger" id="settings-trigger" type="button" aria-label="تنظیمات" title="تنظیمات">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-1.7 2.9-.2-.1a1.7 1.7 0 0 0-1.8.1l-.2.1-3.4-0.8-.1-.2a1.7 1.7 0 0 0-1.5-1l-.2 0-3.4.8-.1-.2a1.7 1.7 0 0 0-1.8-.1l-.2.1-1.7-2.9.1-.1A1.7 1.7 0 0 0 4 13.7l-.1-.2v-3.1l.2-.1a1.7 1.7 0 0 0 .8-1.7l-.1-.2 1.7-2.9.2.1a1.7 1.7 0 0 0 1.8-.1l.2-.1 3.4.8.1.2a1.7 1.7 0 0 0 1.5 1l.2 0 3.4-.8.1.2a1.7 1.7 0 0 0 1.8.1l.2-.1 1.7 2.9-.1.1a1.7 1.7 0 0 0-.3 1.9l.1.2v3.1z"/>
-            </svg>
+          <button class="account-trigger home-settings-trigger" id="settings-home-trigger" type="button" aria-label="تنظیمات" title="تنظیمات">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-1.7 2.9-.2-.1a1.7 1.7 0 0 0-1.8.1l-.2.1-3.4-.8-.1-.2a1.7 1.7 0 0 0-1.5-1l-.2 0-3.4.8-.1-.2a1.7 1.7 0 0 0-1.8-.1l-.2.1-1.7-2.9.1-.1A1.7 1.7 0 0 0 4 13.7l-.1-.2v-3.1l.2-.1a1.7 1.7 0 0 0 .8-1.7l-.1-.2 1.7-2.9.2.1a1.7 1.7 0 0 0 1.8-.1l.2-.1 3.4.8.1.2a1.7 1.7 0 0 0 1.5 1l.2 0 3.4-.8.1.2a1.7 1.7 0 0 0 1.8.1l.2-.1 1.7 2.9-.1.1a1.7 1.7 0 0 0-.3 1.9l.1.2v3.1z"/></svg>
             <span>تنظیمات</span>
           </button>
 
@@ -332,17 +325,19 @@
       <form class="composer" id="composer" autocomplete="off">
         <label class="sr-only" for="question-input">متن پرسش</label>
         <textarea id="question-input" name="question" rows="1" placeholder="پرسش خود را بنویسید…" enterkeyhint="send"></textarea>
-        <button class="voice-keyboard-btn" id="voice-keyboard-btn" type="button" aria-label="باز کردن صفحه‌کلید برای تایپ صوتی" title="برای تایپ صوتی، میکروفون صفحه‌کلید گوشی را بزنید">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5.5 10.5a6.5 6.5 0 0 0 13 0M12 17v4M8.5 21h7"/></svg>
-        </button>
-        <button class="send-btn" id="send-btn" type="submit" aria-label="ارسال پرسش" title="ارسال (Enter)">
-          <svg class="icon-send" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M4.5 12h15"/><path d="M11 5.5L4.5 12l6.5 6.5"/>
-          </svg>
-          <svg class="icon-stop" viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true">
-            <rect x="6.5" y="6.5" width="11" height="11" rx="2.5"/>
-          </svg>
-        </button>
+        <div class="composer-actions" aria-label="ابزارهای گفت‌وگو">
+          <button class="send-btn" id="send-btn" type="submit" aria-label="ارسال پرسش" title="ارسال (Enter)">
+            <svg class="icon-send" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12h15"/><path d="M11 5.5L4.5 12l6.5 6.5"/></svg>
+            <svg class="icon-stop" viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><rect x="6.5" y="6.5" width="11" height="11" rx="2.5"/></svg>
+          </button>
+          <button class="voice-keyboard-btn" id="voice-keyboard-btn" type="button" aria-label="شروع تایپ صوتی" title="شروع تایپ صوتی فارسی">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5.5 10.5a6.5 6.5 0 0 0 13 0M12 17v4M8.5 21h7"/></svg>
+          </button>
+          <button class="new-chat-btn" id="new-chat-btn" type="button" aria-label="گفت‌وگوی تازه" title="گفت‌وگوی تازه"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span>تازه</span></button>
+          <button class="account-trigger" id="settings-trigger" type="button" aria-label="تنظیمات" title="تنظیمات">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-1.7 2.9-.2-.1a1.7 1.7 0 0 0-1.8.1l-.2.1-3.4-0.8-.1-.2a1.7 1.7 0 0 0-1.5-1l-.2 0-3.4.8-.1-.2a1.7 1.7 0 0 0-1.8-.1l-.2.1-1.7-2.9.1-.1A1.7 1.7 0 0 0 4 13.7l-.1-.2v-3.1l.2-.1a1.7 1.7 0 0 0 .8-1.7l-.1-.2 1.7-2.9.2.1a1.7 1.7 0 0 0 1.8-.1l.2-.1 3.4.8.1.2a1.7 1.7 0 0 0 1.5 1l.2 0 3.4-.8.1.2a1.7 1.7 0 0 0 1.8.1l.2-.1 1.7 2.9-.1.1a1.7 1.7 0 0 0-.3 1.9l.1.2v3.1z"/></svg><span>تنظیمات</span>
+          </button>
+        </div>
       </form>
 
       <p class="disclaimer">این پروژه مستقل و آزمایشی است و وابستگی سازمانی یا نمایندگی از دفتر هیچ مقام یا نهادی را ادعا نمی‌کند. پاسخ‌ها توسط هوش مصنوعی تولید می‌شوند و ممکن است دارای خطا باشند.</p>
