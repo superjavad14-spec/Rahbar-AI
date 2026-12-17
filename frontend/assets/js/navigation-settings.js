@@ -71,8 +71,8 @@
       route === '/Setting/Support' ? 'پشتیبانی' : route === '/Setting/Plan' ? 'طرح و توکن‌ها' : 'تنظیمات';
     $('settings-title').textContent=title;
     const quickControls=$('settings-quick-controls');
-    if(quickControls) quickControls.hidden=route!=='/Setting/Account' && route!=='/Setting/Theme';
-    if($('account-trigger')) $('account-trigger').hidden=route!=='/Setting/Account';
+    if(quickControls) quickControls.hidden=route!=='/Setting/Theme';
+    if($('account-trigger')) $('account-trigger').hidden=true;
     if($('theme-toggle')) $('theme-toggle').hidden=route!=='/Setting/Theme';
     const back = '<button type="button" class="settings-back-inline" data-settings-back>بازگشت</button>';
     const card=(icon,label,desc,path)=>'<button type="button" class="settings-item" data-route="'+path+'"><span class="settings-item-icon">'+icon+'</span><span class="settings-item-copy"><strong>'+label+'</strong><small>'+desc+'</small></span><span class="settings-chevron">‹</span></button>';
