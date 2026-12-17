@@ -300,6 +300,7 @@ body.is-busy .ready-chip,body.is-busy .followup-btn{opacity:.5;pointer-events:no
 .composer-actions .send-btn:hover{filter:brightness(1.06)}
 .composer-actions button:active{transform:scale(.96)}
 .app-shell[data-view="home"] .composer-actions .new-chat-btn{display:none}
+.app-shell:not([data-view="home"]) .home-settings-trigger{display:none}
 .send-btn{flex:none;width:44px;height:44px;display:grid;place-items:center;border:0;border-radius:50%;cursor:pointer;color:#fff;background:linear-gradient(135deg,var(--brand-2),var(--brand));box-shadow:0 6px 18px rgba(12,90,69,.35);transition:transform var(--dur-fast),filter var(--dur)}
 .send-btn:hover{filter:brightness(1.06)}.send-btn:active{transform:scale(.92)}
 .send-btn svg{width:22px;height:22px}
