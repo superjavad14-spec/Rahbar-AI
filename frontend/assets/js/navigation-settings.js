@@ -144,7 +144,15 @@
   const web=window.Eitaa?.WebApp;
   if(web?.onEvent) web.onEvent('backButtonClicked', back);
   $('settings-trigger')?.addEventListener('click',()=>navigate('/Setting'));
-  $('brand-home')?.addEventListener('click',event=>{event.preventDefault();navigate('/',true);});
+  $('brand-home')?.addEventListener('click',event=>{
+    event.preventDefault();
+    const route=currentRoute();
+    if((route==='/Debate'||route==='/Discussion') && window.__debateIsActive){
+      if(!window.confirm('مناظره یا مباحثه در حال اجراست. توقف شود و نشست برای ادامه بعدی حفظ بماند؟')) return;
+      if(typeof window.__stopDaneshDebate==='function') window.__stopDaneshDebate();
+    }
+    navigate('/',true);
+  });
   [['enter-leader-assistant','/Rahbar'],['enter-martyr-assistant','/Rahbar-shahid'],['enter-emam-assistant','/Emam']].forEach(([id,route])=>{
     $(id)?.addEventListener('click',event=>{if(event.isTrusted)navigate(route);});
   });
