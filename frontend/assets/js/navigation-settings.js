@@ -114,8 +114,10 @@
       if(debateView) debateView.hidden=false;
       document.querySelectorAll('.main-tab').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.tab==='debate')));
       shell.dataset.view='debate';
+      window.__dpRouteSync=true;
       if(route==='/Discussion') document.querySelector('[data-debate-mode="auto"]')?.click();
       else document.querySelector('[data-debate-mode="interactive"]')?.click();
+      window.__dpRouteSync=false;
     }
     updateBackButton();
   }
