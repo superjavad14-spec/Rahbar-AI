@@ -275,9 +275,11 @@ function buildAssistantMessage(msg) {
   const article = el('article', 'msg msg-assistant');
 
   const head = el('div', 'msg-head');
+  const assistantName = state.activeAssistant === 'leader-martyr' ? 'دستیار خط فکری رهبر شهید' :
+    state.activeAssistant === 'emam' ? 'دستیار خط فکری امام خمینی' : 'دستیار پژوهشی';
   head.innerHTML =
     '<span class="msg-avatar" aria-hidden="true">' + ICONS.star.replace('stroke-width="1.7"', 'stroke-width="1.9"') + '</span>' +
-    '<span class="msg-name">' + (state.activeAssistant === 'leader-martyr' ? 'دستیار خط فکری رهبر شهید' : 'دستیار پژوهشی') + '</span>';
+    '<span class="msg-name">' + assistantName + '</span>';
 
   if (msg.qtype) {
     const chip = el('span', 'chip-qtype');
@@ -792,7 +794,7 @@ function safeReferenceUrl(value, officialOnly) {
   try {
     const url = new URL(value.trim(), window.location.href);
     if (url.protocol !== 'http:' && url.protocol !== 'https:') return '';
-    if (officialOnly && !(url.hostname === 'khamenei.ir' || url.hostname.endsWith('.khamenei.ir'))) return '';
+    if (officialOnly && !(url.hostname === 'khamenei.ir' || url.hostname.endsWith('.khamenei.ir') || (state.activeAssistant === 'emam' && (url.hostname === 'emam.com' || url.hostname.endsWith('.emam.com'))))) return '';
     return url.href;
   } catch (e) {
     return '';
@@ -1178,7 +1180,7 @@ function showHomeView() {
 }
 
 function showAssistantView(assistantId) {
-  const nextAssistant = assistantId === 'leader-martyr' ? 'leader-martyr' : 'leader-current';
+  const nextAssistant = ['leader-martyr','emam'].includes(assistantId) ? assistantId : 'leader-current';
   if (state.activeAssistant !== nextAssistant) {
     state.activeAssistant = nextAssistant;
     state.messages = [];
@@ -1188,14 +1190,17 @@ function showAssistantView(assistantId) {
     dom.input.value = '';
   }
   const isMartyr = state.activeAssistant === 'leader-martyr';
-  if (dom.startTitle) dom.startTitle.textContent = isMartyr ? 'خط فکری رهبر شهید' : 'خط فکری رهبر انقلاب';
+  const isEmam = state.activeAssistant === 'emam';
+  if (dom.startTitle) dom.startTitle.textContent = isMartyr ? 'خط فکری رهبر شهید' : isEmam ? 'خط فکری امام خمینی' : 'خط فکری رهبر انقلاب';
   if (dom.martyrTag) dom.martyrTag.hidden = !isMartyr;
   if (dom.heroMission) dom.heroMission.textContent = isMartyr
     ? 'دستیار پژوهشی مستقل با جست‌وجوی زنده در آرشیو رسمی khamenei.ir؛ پاسخ‌ها فقط بر پایه صفحات رسمی و قابل بررسی ارائه می‌شوند.'
+    : isEmam ? 'دستیار پژوهشی با جست‌وجوی زنده در آرشیو رسمی emam.com؛ پاسخ‌ها بر پایه صفحات بازیابی‌شده و قابل بررسی ارائه می‌شوند.'
     : 'دستیار پژوهشی فارسی برای گفت‌وگو بر پایه منابع گردآوری‌شده؛ پاسخ‌ها مستند به همان اسناد ارائه می‌شوند.';
   if (dom.readyGrid) {
     const prompts = isMartyr
       ? ['مبانی فکری ایشان درباره عدالت چیست؟','دیدگاه ایشان درباره استقلال کشور چه بود؟','مهم‌ترین محورهای بیانیه گام دوم چیست؟','دیدگاه ایشان درباره علم و پیشرفت چه بود؟','رابطه مردم‌سالاری و اسلام در اندیشه ایشان چیست؟']
+      : isEmam ? ['دیدگاه امام خمینی درباره عدالت اجتماعی چیست؟','نظر ایشان درباره استقلال و آزادی چه بود؟','دیدگاه امام درباره حکومت اسلامی چیست؟','امام درباره مستضعفان چه می‌گفتند؟','نقش مردم در اندیشه سیاسی امام چیست؟']
       : ['دیدگاه رهبر درباره وفاق ملی چیست؟','نظر رهبر درباره اقتصاد و تولید چیست؟','آخرین پیام درباره دانش‌آموزان چیست؟','مفهوم عدالت در اندیشه رهبر چیست؟','مهم‌ترین توصیه‌ها به مسئولان چیست؟'];
     Array.from(dom.readyGrid.querySelectorAll('button')).forEach((button, i) => { if (prompts[i]) button.textContent = prompts[i]; });
   }
@@ -1250,7 +1255,8 @@ dom.brandHome && dom.brandHome.addEventListener('click', (event) => {
   showHomeView();
 });
 dom.enterLeaderAssistant && dom.enterLeaderAssistant.addEventListener('click', () => showAssistantView('leader-current'));
-dom.enterMartyrAssistant && dom.enterMartyrAssistant.addEventListener('click', () => { window.location.href = './leader-martyr/'; });
+dom.enterMartyrAssistant && dom.enterMartyrAssistant.addEventListener('click', () => showAssistantView('leader-martyr'));
+$('enter-emam-assistant') && $('enter-emam-assistant').addEventListener('click', () => showAssistantView('emam'));
 
 dom.healthBtn && dom.healthBtn.addEventListener('click', () => checkHealth(true));
 dom.newChatBtn && dom.newChatBtn.addEventListener('click', startNewChat);
