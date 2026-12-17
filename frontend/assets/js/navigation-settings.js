@@ -46,6 +46,8 @@
     if (nav) nav.hidden=false;
     shell.dataset.view='home';
     shell.dataset.mainTab='question';
+    document.querySelectorAll('.main-tab').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.tab==='question')));
+    updateTabIndicator();
   }
   function showAssistant(id) {
     hideMainViews();
@@ -194,5 +196,6 @@
     else if(tab.dataset.tab==='question') navigate('/');
   });
   window.addEventListener('resize',updateTabIndicator);
+  updateTabIndicator();
   window.DaneshPajouhNavigation={navigate,back};
 })();
