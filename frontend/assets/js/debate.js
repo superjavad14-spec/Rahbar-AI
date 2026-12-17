@@ -112,6 +112,7 @@
   function historyText(){return state.transcript.map((t,i)=>'نوبت '+(i+1)+' — '+t.name+': '+t.text).join('\n\n').slice(-18000);}
   function setBusy(v){
     state.busy=!!v;
+    window.__debateIsActive=state.busy;
     $('debate-start').disabled=v;$('debate-stop').hidden=!v;
     $('debate-finish').disabled=v;$('debate-send-reply').disabled=v;
     $('debate-continue').hidden=v||state.mode!=='auto'||!state.stopped;
@@ -197,6 +198,7 @@
       updateStatus('گزارش آماده شد.');
     }catch(e){updateStatus('گزارش تولید نشد: '+e.message);}
   }
+  window.__stopDaneshDebate=()=>{if(state.controller){state.stopped=true;state.controller.abort();}};
   $('debate-start').addEventListener('click',()=>state.mode==='auto'?runDiscussion(false):(beginSession()&&(replyBox.hidden=false,updateStatus('موضع ربات مشخص شد؛ استدلال خود را بنویسید.'))));
   $('debate-stop').addEventListener('click',()=>{if(state.controller){state.stopped=true;state.controller.abort();}});
   $('debate-continue').addEventListener('click',()=>{if(state.mode==='auto'&&!state.busy)runDiscussion(true);});
