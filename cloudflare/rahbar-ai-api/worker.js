@@ -330,35 +330,54 @@ function officialSearchQueries(question) {
 
 async function extractEmamKeywords(question, env, parentSignal) {
   const fallback = officialSearchQueries(question);
-  if (!env || !env.GEMINI_API_KEY) return fallback;
+  if (!env) return fallback;
   const prompt = "از پرسش زیر ۳ تا ۶ کلیدواژه یا عبارت جست‌وجوی دقیق فارسی استخراج کن. نام اشخاص، موضوع اصلی، مفاهیم محوری و مترادف‌های مناسب را در نظر بگیر. عبارت‌های طولانی و کلمات دستوری را حذف کن. فقط JSON با کلید keywords و آرایه‌ای از رشته‌ها برگردان.\nپرسش: " + String(question).slice(0, 3000);
+  const systemPrompt = "تو ابزار استخراج کلیدواژه برای جست‌وجوی آرشیو رسمی امام خمینی هستی. معنا را حفظ کن، موضوعات را با یکدیگر خلط نکن و فقط JSON معتبر تولید کن.";
   const signal = parentSignal ? AbortSignal.any([parentSignal, AbortSignal.timeout(9000)]) : AbortSignal.timeout(9000);
-  try {
-    const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + MODEL + ":generateContent", {
-      method:"POST",
-      headers:{"x-goog-api-key":env.GEMINI_API_KEY,"Content-Type":"application/json"},
-      body:JSON.stringify({
-        systemInstruction:{parts:[{text:"تو ابزار استخراج کلیدواژه برای جست‌وجوی آرشیو رسمی امام خمینی هستی. معنا را حفظ کن، موضوعات را با یکدیگر خلط نکن و فقط JSON معتبر تولید کن."}]},
-        contents:[{role:"user",parts:[{text:prompt}]}],
-        generationConfig:{temperature:0.1,maxOutputTokens:180,responseMimeType:"application/json",responseSchema:{type:"OBJECT",properties:{keywords:{type:"ARRAY",items:{type:"STRING"}}},required:["keywords"]}}
-      }),
-      signal
-    });
-    if (!response.ok) throw Error("emam_keyword_http_" + response.status);
-    const data = await response.json().catch(()=>({}));
-    const parts = data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts;
-    const parsed = parseModelJson(parts ? parts.map(x=>x.text||"").join("") : "");
-    const modelTerms = Array.isArray(parsed.keywords) ? parsed.keywords : [];
-    const cleaned = modelTerms.map(x=>String(x||"").replace(/\s+/g," ").trim()).filter(x=>x.length>=2&&x.length<=80);
-    if (!cleaned.length) throw Error("emam_keyword_empty");
-    const result = Array.from(new Set(cleaned.concat(fallback))).slice(0,6);
-    console.info("emam_keyword_extraction",JSON.stringify({count:cleaned.length,used_model:true}));
-    return result;
-  } catch (error) {
-    if (parentSignal && parentSignal.aborted) throw error;
-    console.warn("emam_keyword_extraction_fallback",String(error).slice(0,140));
-    return fallback;
+  function cleanKeywords(raw) {
+    const parsed = parseModelJson(raw);
+    const terms = Array.isArray(parsed.keywords) ? parsed.keywords : [];
+    return terms.map(x=>String(x||"").replace(/\s+/g," ").trim()).filter(x=>x.length>=2&&x.length<=80);
   }
+  if (env.GEMINI_API_KEY) {
+    try {
+      const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + MODEL + ":generateContent", {
+        method:"POST",
+        headers:{"x-goog-api-key":env.GEMINI_API_KEY,"Content-Type":"application/json"},
+        body:JSON.stringify({
+          systemInstruction:{parts:[{text:systemPrompt}]},
+          contents:[{role:"user",parts:[{text:prompt}]}],
+          generationConfig:{temperature:0.1,maxOutputTokens:180,responseMimeType:"application/json",responseSchema:{type:"OBJECT",properties:{keywords:{type:"ARRAY",items:{type:"STRING"}}},required:["keywords"]}}
+        }),
+        signal
+      });
+      if (!response.ok) throw Error("emam_keyword_http_" + response.status);
+      const data = await response.json().catch(()=>({}));
+      const parts = data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts;
+      const cleaned = cleanKeywords(parts ? parts.map(x=>x.text||"").join("") : "");
+      if (!cleaned.length) throw Error("emam_keyword_empty");
+      console.info("emam_keyword_extraction",JSON.stringify({count:cleaned.length,model:MODEL}));
+      return Array.from(new Set(cleaned.concat(fallback))).slice(0,6);
+    } catch (error) {
+      if (parentSignal && parentSignal.aborted) throw error;
+      console.warn("emam_gemini_keyword_failure",String(error).slice(0,140));
+    }
+  }
+  if (env.APINEX_API_KEY) {
+    try {
+      const raw = await callApinexFallback(systemPrompt,prompt,env.APINEX_API_KEY,signal);
+      const cleaned = cleanKeywords(raw);
+      if (cleaned.length) {
+        console.info("emam_keyword_extraction",JSON.stringify({count:cleaned.length,model:APINEX_MODEL}));
+        return Array.from(new Set(cleaned.concat(fallback))).slice(0,6);
+      }
+    } catch (error) {
+      if (parentSignal && parentSignal.aborted) throw error;
+      console.warn("emam_apinex_keyword_failure",String(error).slice(0,140));
+    }
+  }
+  console.warn("emam_keyword_extraction_lexical_fallback");
+  return fallback;
 }
 
 async function discoverKhameneiUrls(question) {
