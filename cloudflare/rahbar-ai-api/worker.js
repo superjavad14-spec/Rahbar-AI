@@ -615,48 +615,63 @@ async function getEmamDocs(question, parentSignal) {
   const key = norm(question).slice(0, 240), cached = emamSearchCache.get(key);
   if (cached && Date.now() - cached.at < MARTYR_CACHE_TTL) return cached.docs;
   const base = "https://emam.com/";
-  const headers = {"Accept":"text/html,application/xhtml+xml,application/xml","User-Agent":"Mozilla/5.0 (compatible; DaneshPajouh/1.0)"};
+  const headers = {"Accept":"text/html,application/xhtml+xml,application/xml","User-Agent":"Mozilla/5.0 (compatible; DaneshPajouh/1.0)","Referer":"https://emam.com/"};
   const signal = parentSignal ? AbortSignal.any([parentSignal, AbortSignal.timeout(18000)]) : AbortSignal.timeout(18000);
   const candidates = new Set();
-  let sitemapOk = false;
-  try {
-    const r = await fetch(base + "sitemap.xml", {headers, signal});
-    if (r.ok) {
-      sitemapOk = true;
-      const xml = await r.text();
-      let urls = emamLinks(xml, base);
-      const nested = urls.filter(x => /\.xml(?:\?|$)/i.test(x)).slice(0, 4);
-      urls = urls.filter(x => !/\.xml(?:\?|$)/i.test(x));
-      for (const nestedUrl of nested) {
-        try {
-          const nr = await fetch(nestedUrl, {headers, signal});
-          if (nr.ok) emamLinks(await nr.text(), nestedUrl).forEach(x => urls.push(x));
-        } catch (e) {}
-      }
-      urls.forEach(x => candidates.add(x));
+  const queries = officialSearchQueries(question);
+  // Use EMAM.COM's own full-site search first; type=all includes all published content categories.
+  const searchResults = await Promise.all(queries.slice(0,4).map(async queryText => {
+    try {
+      const searchUrl = base + "posts/search?q=" + encodeURIComponent(queryText) + "&type=all";
+      const r = await fetch(searchUrl, {headers, signal});
+      if (!r.ok || !officialEmamUrl(r.url || searchUrl)) return [];
+      const links = emamLinks(await r.text(), searchUrl);
+      return links.filter(url => /^\/posts\/view\//i.test(new URL(url).pathname)).slice(0,16);
+    } catch (e) {
+      if (parentSignal && parentSignal.aborted) throw e;
+      console.warn("emam_search_query_failed", String(e).slice(0,120));
+      return [];
     }
-  } catch (e) {
-    if (parentSignal && parentSignal.aborted) throw e;
+  }));
+  searchResults.forEach(list => list.forEach(url => candidates.add(url)));
+
+  // Sitemap/homepage discovery is a fallback if the official search returns no result links.
+  if (!candidates.size) {
+    try {
+      const r = await fetch(base + "sitemap.xml", {headers, signal});
+      if (r.ok) {
+        let urls = emamLinks(await r.text(), base);
+        const nested = urls.filter(x => /\.xml(?:\?|$)/i.test(x)).slice(0,4);
+        urls = urls.filter(x => !/\.xml(?:\?|$)/i.test(x));
+        for (const nestedUrl of nested) {
+          try {
+            const nr = await fetch(nestedUrl, {headers, signal});
+            if (nr.ok) emamLinks(await nr.text(), nestedUrl).forEach(x => urls.push(x));
+          } catch (e) {}
+        }
+        urls.filter(x => /^\/posts\/view\//i.test(new URL(x).pathname)).forEach(x => candidates.add(x));
+      }
+    } catch (e) {
+      if (parentSignal && parentSignal.aborted) throw e;
+    }
+    try {
+      const r = await fetch(base, {headers, signal});
+      if (r.ok) emamLinks(await r.text(), base).filter(x => /^\/posts\/view\//i.test(new URL(x).pathname)).forEach(x => candidates.add(x));
+    } catch (e) {
+      if (parentSignal && parentSignal.aborted) throw e;
+    }
   }
-  try {
-    const r = await fetch(base, {headers, signal});
-    if (r.ok) emamLinks(await r.text(), base).forEach(x => candidates.add(x));
-  } catch (e) {
-    if (parentSignal && parentSignal.aborted) throw e;
-  }
-  const expandedTerms = officialSearchQueries(question).flatMap(function (queryText) { return tok(queryText); });
-  const terms = Array.from(new Set(tok(question).concat(expandedTerms))).slice(0, 40);
-  const ranked = Array.from(candidates).filter(u => {
-    const p = new URL(u).pathname;
-    return !/\/(?:login|register|contactus|tag|category)\/?$/i.test(p) && !/\.xml$/i.test(p);
-  }).map(url => {
+
+  const expandedTerms = queries.flatMap(function (queryText) { return tok(queryText); });
+  const terms = Array.from(new Set(tok(question).concat(expandedTerms))).slice(0,40);
+  const ranked = Array.from(candidates).map(url => {
     let decodedPath = new URL(url).pathname;
     try { decodedPath = decodeURIComponent(decodedPath); } catch (e) {}
-    const pathTokens = tok(decodedPath.replace(/[-_/]/g, " "));
+    const pathTokens = tok(decodedPath.replace(/[-_/]/g," "));
     const hits = terms.filter(t => pathTokens.includes(t)).length;
     return {url, score:hits};
   }).sort((a,b) => b.score-a.score);
-  const selected = ranked.slice(0, 10);
+  const selected = ranked.slice(0,10);
   const pages = await Promise.all(selected.map(async item => {
     try {
       const r = await fetch(item.url, {headers, signal});
@@ -672,10 +687,8 @@ async function getEmamDocs(question, parentSignal) {
     }
   }));
   const docs = pages.filter(Boolean);
-  if (docs.length || sitemapOk) {
-    if (emamSearchCache.size >= MARTYR_CACHE_MAX) emamSearchCache.delete(emamSearchCache.keys().next().value);
-    emamSearchCache.set(key, {at:Date.now(), docs});
-  }
+  if (emamSearchCache.size >= MARTYR_CACHE_MAX) emamSearchCache.delete(emamSearchCache.keys().next().value);
+  emamSearchCache.set(key, {at:Date.now(), docs});
   return docs;
 }
 async function getDocs(){if(cache&&Date.now()-cacheAt<300000)return cache;var stale=cache;try{var r=await fetch(SOURCE_URL,{signal:AbortSignal.timeout(8000),cf:{cacheTtl:300,cacheEverything:true}});if(!r.ok)throw Error("منابع بارگذاری نشدند: "+r.status);var j=await r.json();if(!Array.isArray(j.sources))throw Error("ساختار منابع نامعتبر است");var fresh=j.sources.filter(function(x){return x&&x.text;}).map(function(x){return{title:String(x.title||"سند بدون عنوان"),type:String(x.type||"سند"),text:String(x.text),date:dateOf(String(x.title||"")+" "+String(x.text||""))};});if(!fresh.length)throw Error("فهرست منابع خالی است");cache=fresh;cacheAt=Date.now();return cache;}catch(e){if(stale&&stale.length){console.error("source_fetch_failed_using_stale_cache",String(e).slice(0,160));return stale;}throw e;}}
