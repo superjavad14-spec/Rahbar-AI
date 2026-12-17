@@ -8,11 +8,12 @@
   const routes = ['/','/Rahbar','/Rahbar-shahid','/Emam','/Nahj-al-Balagha','/Setting','/Setting/Account','/Setting/Theme','/Setting/Support','/Setting/Plan','/Debate','/Discussion'];
   const base = (() => {
     const p = location.pathname;
+    const projectMarker = '/Rahbar-AI/';
+    const projectIndex = p.indexOf(projectMarker);
+    if (projectIndex >= 0) return p.slice(0, projectIndex + projectMarker.length);
     const marker = '/Setting';
     const i = p.indexOf(marker);
     if (i >= 0) return p.slice(0,i+1);
-    const known = ['/Rahbar-shahid','/Nahj-al-Balagha','/Rahbar','/Emam','/Debate','/Discussion'];
-    for (const x of known) { const n=p.indexOf(x); if(n>=0) return p.slice(0,n+1); }
     return p.endsWith('/index.html') ? p.slice(0,-10) : (p.endsWith('/') ? p : p.slice(0,p.lastIndexOf('/')+1));
   })();
   const clean = value => {
@@ -61,6 +62,10 @@
     const title = route === '/Setting/Account' ? 'حساب کاربری' : route === '/Setting/Theme' ? 'ظاهر و تم' :
       route === '/Setting/Support' ? 'پشتیبانی' : route === '/Setting/Plan' ? 'طرح و توکن‌ها' : 'تنظیمات';
     $('settings-title').textContent=title;
+    const quickControls=$('settings-quick-controls');
+    if(quickControls) quickControls.hidden=route!=='/Setting/Account' && route!=='/Setting/Theme';
+    if($('account-trigger')) $('account-trigger').hidden=route!=='/Setting/Account';
+    if($('theme-toggle')) $('theme-toggle').hidden=route!=='/Setting/Theme';
     const back = '<button type="button" class="settings-back-inline" data-settings-back>بازگشت</button>';
     const card=(icon,label,desc,path)=>'<button type="button" class="settings-item" data-route="'+path+'"><span class="settings-item-icon">'+icon+'</span><span class="settings-item-copy"><strong>'+label+'</strong><small>'+desc+'</small></span><span class="settings-chevron">‹</span></button>';
     if(route==='/Setting') {
@@ -76,7 +81,7 @@
     } else if(route==='/Setting/Theme') {
       settingsContent.innerHTML = back + '<div class="settings-panel"><h2>حالت نمایش</h2><p>حالت روشن و تاریک برای کل برنامه ذخیره می‌شود.</p><div class="settings-theme-row"><span>تغییر حالت روشن / تاریک</span><button type="button" class="settings-primary" id="settings-theme-toggle">تغییر تم</button></div></div>';
     } else if(route==='/Setting/Plan') {
-      settingsContent.innerHTML = back + '<div class="settings-panel"><div class="plan-current"><span>طرح فعلی</span><strong>رایگان (Free)</strong><small>همه کاربران در این نسخه در طرح رایگان هستند.</small></div><div class="plan-list"><article><strong>Plus</strong><span>به‌زودی</span><p>هنوز امکان خرید یا فعال‌سازی وجود ندارد.</p></article><article><strong>Pro</strong><span>به‌زودی</span><p>هنوز امکان خرید یا فعال‌سازی وجود ندارد.</p></article></div></div>';
+      settingsContent.innerHTML = back + '<div class="settings-panel"><div class="plan-current"><span>طرح فعلی</span><strong>رایگان (Free)</strong><small>همه کاربران در این نسخه در طرح رایگان هستند. مصرف توکن هنوز در سامانه ثبت و محاسبه نمی‌شود.</small></div><div class="plan-list"><article><strong>Plus</strong><span>به‌زودی</span><p>هنوز امکان خرید یا فعال‌سازی وجود ندارد.</p></article><article><strong>Pro</strong><span>به‌زودی</span><p>هنوز امکان خرید یا فعال‌سازی وجود ندارد.</p></article></div></div>';
     } else if(route==='/Setting/Support') {
       settingsContent.innerHTML = back + '<div class="settings-panel"><h2>پشتیبانی</h2><p>در حال حاضر کانال پشتیبانی و اتصال ایتایار هنوز پیکربندی نشده است.</p><p class="settings-warning">ارسال پیام و شناسه کاربری به کانال تا زمان ارائه شناسه کانال و اطلاعات اتصال ایتایار غیرفعال است. هیچ اطلاعاتی به مقصد نامشخص ارسال نمی‌شود.</p></div>';
     }
