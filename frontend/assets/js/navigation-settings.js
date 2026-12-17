@@ -149,8 +149,10 @@
     const indicator=nav?.querySelector('.main-tab-indicator');
     const selected=nav?.querySelector('.main-tab[aria-selected="true"]');
     if(!indicator||!selected)return;
-    const left=selected.offsetLeft+selected.offsetWidth/2-indicator.offsetWidth/2;
-    indicator.style.transform='translateX('+left+'px)';
+    indicator.style.width=selected.offsetWidth+'px';
+    indicator.style.height=selected.offsetHeight+'px';
+    indicator.style.top=selected.offsetTop+'px';
+    indicator.style.transform='translateX('+selected.offsetLeft+'px)';
   }
   function currentRoute(){return clean(location.pathname.startsWith(base)?location.pathname.slice(base.length-1):location.pathname);}
   function back() {
@@ -173,9 +175,54 @@
     $(id)?.addEventListener('click',event=>{if(event.isTrusted)navigate(route);});
   });
   $('settings-back')?.addEventListener('click',back);
-  $('voice-keyboard-btn')?.addEventListener('click',()=>{
+  const voiceButton=$('voice-keyboard-btn');
+  let activeRecognition=null;
+  voiceButton?.addEventListener('click',()=>{
     const input=$('question-input');
-    if(input){input.setAttribute('inputmode','text');input.focus();input.click();}
+    if(!input)return;
+    if(activeRecognition){activeRecognition.stop();return;}
+    const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+    if(!SpeechRecognition){
+      input.setAttribute('inputmode','text');
+      input.focus({preventScroll:true});
+      if(typeof window.toast==='function')window.toast('info','تشخیص گفتار مستقیم در این مرورگر پشتیبانی نمی‌شود؛ برای تایپ صوتی، میکروفون صفحه‌کلید گوشی را لمس کنید.');
+      return;
+    }
+    const recognition=new SpeechRecognition();
+    activeRecognition=recognition;
+    recognition.lang='fa-IR';
+    recognition.continuous=false;
+    recognition.interimResults=false;
+    const original=input.value.trim();
+    recognition.onstart=()=>{
+      voiceButton.dataset.listening='true';
+      voiceButton.setAttribute('aria-pressed','true');
+      voiceButton.setAttribute('aria-label','توقف تایپ صوتی');
+      voiceButton.title='برای پایان‌دادن به تایپ صوتی لمس کنید';
+    };
+    recognition.onresult=event=>{
+      const spoken=Array.from(event.results||[]).map(result=>result[0]?.transcript||'').join(' ').trim();
+      if(!spoken)return;
+      input.value=[original,spoken].filter(Boolean).join(original?' ':'');
+      input.dispatchEvent(new Event('input',{bubbles:true}));
+      input.focus({preventScroll:true});
+    };
+    recognition.onerror=event=>{
+      const messages={'not-allowed':'دسترسی میکروفون مجاز نیست.','service-not-allowed':'سرویس تشخیص گفتار در این محیط مجاز نیست.',network:'ارتباط سرویس تشخیص گفتار برقرار نشد.','no-speech':'صدایی تشخیص داده نشد.'};
+      if(typeof window.toast==='function')window.toast('error',messages[event.error]||'تایپ صوتی با خطا مواجه شد.');
+    };
+    recognition.onend=()=>{
+      if(activeRecognition===recognition)activeRecognition=null;
+      delete voiceButton.dataset.listening;
+      voiceButton.setAttribute('aria-pressed','false');
+      voiceButton.setAttribute('aria-label','شروع تایپ صوتی');
+      voiceButton.title='شروع تایپ صوتی فارسی';
+    };
+    try{recognition.start();}
+    catch(error){
+      activeRecognition=null;
+      if(typeof window.toast==='function')window.toast('error','شروع تشخیص گفتار ممکن نشد؛ مجوز میکروفون و پشتیبانی مرورگر را بررسی کنید.');
+    }
   });
   window.addEventListener('popstate',()=>{
     const route=currentRoute();
