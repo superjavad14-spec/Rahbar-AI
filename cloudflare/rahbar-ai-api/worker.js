@@ -644,7 +644,8 @@ async function getEmamDocs(question, parentSignal) {
   } catch (e) {
     if (parentSignal && parentSignal.aborted) throw e;
   }
-  const terms = tok(question);
+  const expandedTerms = officialSearchQueries(question).flatMap(function (queryText) { return tok(queryText); });
+  const terms = Array.from(new Set(tok(question).concat(expandedTerms))).slice(0, 40);
   const ranked = Array.from(candidates).filter(u => {
     const p = new URL(u).pathname;
     return !/\/(?:login|register|contactus|tag|category)\/?$/i.test(p) && !/\.xml$/i.test(p);
