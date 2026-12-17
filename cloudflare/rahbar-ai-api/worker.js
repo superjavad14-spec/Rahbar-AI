@@ -599,14 +599,24 @@ function officialEmamUrl(value) {
   } catch (e) { return ""; }
 }
 function emamLinks(markup, baseUrl) {
-  const found = [], re = /<(?:loc|a)\b[^>]*(?:href\s*=\s*["']([^"']+)["']|>([^<]+)<\/loc>)/gi;
-  let m;
-  while ((m = re.exec(String(markup || ""))) !== null) {
-    const raw = decodeHtmlEntities(m[1] || m[2] || "").trim();
-    if (!raw) continue;
+  const found = [];
+  function add(raw) {
+    const value = decodeHtmlEntities(raw || "").trim();
+    if (!value) return;
     let safe = "";
-    try { safe = officialEmamUrl(new URL(raw, baseUrl).href); } catch (e) { continue; }
+    try { safe = officialEmamUrl(new URL(value, baseUrl).href); } catch (e) { return; }
     if (safe && !found.includes(safe)) found.push(safe);
+  }
+  const source = String(markup || "");
+  const anchors = /<a\b[^>]*\bhref\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s>]+))[^>]*>/gi;
+  let match;
+  while ((match = anchors.exec(source)) !== null) {
+    add(match[1] || match[2] || match[3]);
+    if (found.length >= 2000) return found;
+  }
+  const locations = /<loc\b[^>]*>([\s\S]*?)<\/loc>/gi;
+  while ((match = locations.exec(source)) !== null) {
+    add(match[1]);
     if (found.length >= 2000) break;
   }
   return found;
