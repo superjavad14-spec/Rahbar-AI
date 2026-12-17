@@ -170,6 +170,7 @@
   const web=window.Eitaa?.WebApp;
   if(web?.onEvent) web.onEvent('backButtonClicked', back);
   $('settings-trigger')?.addEventListener('click',()=>navigate('/Setting'));
+  $('settings-home-trigger')?.addEventListener('click',()=>navigate('/Setting'));
   $('brand-home')?.addEventListener('click',event=>{event.preventDefault();navigate('/',true);});
   [['enter-leader-assistant','/Rahbar'],['enter-martyr-assistant','/Rahbar-shahid'],['enter-emam-assistant','/Emam']].forEach(([id,route])=>{
     $(id)?.addEventListener('click',event=>{if(event.isTrusted)navigate(route);});
