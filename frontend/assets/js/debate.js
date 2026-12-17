@@ -6,7 +6,7 @@
   const PRESETS = {
     satli:{name:'سطلی',bias:100,logic:0,source:0,argument:5,tone:'aggressive'},
     young:{name:'جوان',bias:50,logic:85,source:50,argument:55,tone:'young'},
-    taxi:{name:'راننده تاکسی',bias:75,logic:75,source:50,argument:35,tone:'informal'},
+    taxi:{name:'راننده تاکسی',bias:75,logic:75,source:50,argument:35,tone:'taxi60'},
     analyst:{name:'تحلیلگر',bias:80,logic:85,source:95,argument:75,tone:'critical'},
     expert:{name:'کارشناس',bias:80,logic:95,source:75,argument:85,tone:'calm'},
     robot:{name:'ربات',bias:99,logic:100,source:100,argument:100,tone:'formal'}
@@ -18,7 +18,7 @@
   const replyBox=$('debate-user-reply'),replyInput=$('debate-user-input'),reportBox=$('debate-report');
   const countSelect=$('debate-agent-count'),modeButtons=[...document.querySelectorAll('[data-debate-mode]')];
   const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const toneLabels={calm:'آرام',aggressive:'تند',critical:'نقاد',questioning:'پرسشگر',formal:'رسمی',informal:'غیررسمی',young:'جوان'};
+  const toneLabels={calm:'آرام',aggressive:'تند',critical:'نقاد',questioning:'پرسشگر',formal:'رسمی',informal:'غیررسمی',young:'جوان و امروزی',taxi60:'عامیانه فارسی دهه ۶۰'};
   function defaults(i){const keys=['analyst','expert','young'];const key=keys[i]||'robot';return {...PRESETS[key],preset:key,stance:i===0?'support':i===1?'oppose':'neutral'};}
   function toast(message){if(typeof window.toast==='function')window.toast('info',message);else console.info(message);}
   function updateStatus(text){if(status)status.textContent=text;}
@@ -42,18 +42,19 @@
     const stanceOptions=state.mode==='interactive'
       ?[['support','موافق موضوع'],['oppose','مخالف موضوع']]
       :[['support','موافق موضوع'],['oppose','مخالف موضوع'],['neutral','مستقل']];
+    const advanced=a.preset==='custom'?'<div class="debate-advanced-settings"><div class="debate-advanced-heading">تنظیمات پیشرفته</div><div class="debate-grid debate-metrics">'+
+      '<div class="debate-field"><label>تعصب <b data-value="bias">'+a.bias+'</b>/۱۰۰</label><input type="range" min="0" max="100" data-key="bias" value="'+a.bias+'"></div>'+
+      '<div class="debate-field"><label>منطق <b data-value="logic">'+a.logic+'</b>/۱۰۰</label><input type="range" min="0" max="100" data-key="logic" value="'+a.logic+'"></div>'+
+      '<div class="debate-field"><label>منبع‌گرایی <b data-value="source">'+a.source+'</b>/۱۰۰</label><input type="range" min="0" max="100" data-key="source" value="'+a.source+'"></div>'+
+      '<div class="debate-field"><label>قدرت استدلال <b data-value="argument">'+a.argument+'</b>/۱۰۰</label><input type="range" min="0" max="100" data-key="argument" value="'+a.argument+'"></div></div>'+
+      '<div class="debate-field"><label>لحن سفارشی</label><select class="debate-select" data-key="tone">'+Object.entries(toneLabels).map(([v,t])=>'<option value="'+v+'" '+(a.tone===v?'selected':'')+'>'+t+'</option>').join('')+'</select></div></div>'
+      :'<p class="debate-help">شاخص‌های رفتاری و لحن این شخصیت از پیش تنظیم شده‌اند. برای تغییر آن‌ها، «سفارشی» را انتخاب کنید.</p>';
     return `<section class="debate-agent" data-agent="${i}">
       <h3>${state.mode==='interactive'?'ربات مناظره':'ربات '+(i+1)}</h3>
       <div class="debate-field"><label>شخصیت آماده</label><select class="debate-select" data-key="preset">${Object.entries(presetLabels).map(([k,v])=>`<option value="${k}" ${a.preset===k?'selected':''}>${v}</option>`).join('')}</select></div>
       <div class="debate-field"><label>نام نمایشی</label><input class="debate-input" data-key="name" maxlength="32" value="${esc(a.name)}"></div>
       ${state.mode==='auto'?'<div class="debate-field"><label>موضع</label><select class="debate-select" data-key="stance">'+stanceOptions.map(([v,t])=>'<option value="'+v+'" '+(a.stance===v?'selected':'')+'>'+t+'</option>').join('')+'</select></div>':''}
-      <div class="debate-grid debate-metrics">
-        <div class="debate-field"><label>تعصب <b data-value="bias">${a.bias}</b>/۱۰۰</label><input type="range" min="0" max="100" data-key="bias" value="${a.bias}"></div>
-        <div class="debate-field"><label>منطق <b data-value="logic">${a.logic}</b>/۱۰۰</label><input type="range" min="0" max="100" data-key="logic" value="${a.logic}"></div>
-        <div class="debate-field"><label>منبع‌گرایی <b data-value="source">${a.source}</b>/۱۰۰</label><input type="range" min="0" max="100" data-key="source" value="${a.source}"></div>
-        <div class="debate-field"><label>قدرت استدلال <b data-value="argument">${a.argument}</b>/۱۰۰</label><input type="range" min="0" max="100" data-key="argument" value="${a.argument}"></div>
-      </div>
-      <div class="debate-field"><label>لحن</label><select class="debate-select" data-key="tone">${Object.entries(toneLabels).map(([v,t])=>`<option value="${v}" ${a.tone===v?'selected':''}>${t}</option>`).join('')}</select></div>
+      ${advanced}
       <p class="debate-help">شخصیت، موضع و شاخص‌های رفتاری مستقل‌اند. تغییر شخصیت، موضع انتخاب‌شده را تغییر نمی‌دهد.</p>
     </section>`;
   }
@@ -134,6 +135,7 @@
     state.rounds=0;state.transcript=[];state.stopped=false;state.resumeRound=1;state.resumeAgentIndex=0;
     transcript.innerHTML='';reportBox.hidden=true;reportBox.innerHTML='';
     setup.hidden=true;live.hidden=false;replyBox.hidden=state.mode!=='interactive';
+    if(nav)nav.hidden=true;
     $('debate-live-title').textContent=state.mode==='auto'?'مباحثه ربات‌ها':'مناظره با ربات';
     $('debate-continue').hidden=true;
     return true;
@@ -203,9 +205,9 @@
   $('debate-stop').addEventListener('click',()=>{if(state.controller){state.stopped=true;state.controller.abort();}});
   $('debate-continue').addEventListener('click',()=>{if(state.mode==='auto'&&!state.busy)runDiscussion(true);});
   $('debate-finish').addEventListener('click',async()=>{if(!state.busy)await makeReport();});
-  $('debate-reset').addEventListener('click',()=>{if(state.busy){toast('ابتدا اجرا را متوقف کنید.');return;}live.hidden=true;setup.hidden=false;state.transcript=[];state.rounds=0;state.stopped=false;state.resumeRound=1;state.resumeAgentIndex=0;reportBox.hidden=true;});
+  $('debate-reset').addEventListener('click',()=>{if(state.busy){toast('ابتدا اجرا را متوقف کنید.');return;}live.hidden=true;setup.hidden=false;if(nav)nav.hidden=false;state.transcript=[];state.rounds=0;state.stopped=false;state.resumeRound=1;state.resumeAgentIndex=0;reportBox.hidden=true;});
   $('debate-user-reply').addEventListener('submit',e=>{e.preventDefault();runDebateTurn(replyInput.value);});
-  $('debate-back-setup').addEventListener('click',()=>{if(state.busy)return;live.hidden=true;setup.hidden=false;});
+  $('debate-back-setup').addEventListener('click',()=>{if(state.busy)return;live.hidden=true;setup.hidden=false;if(nav)nav.hidden=false;});
   setMode('interactive');
   shell.dataset.mainTab='question';
 })();

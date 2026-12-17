@@ -309,7 +309,7 @@
           <header class="settings-header"><button type="button" class="settings-back" id="settings-back" aria-label="بازگشت">←</button><div><h1 id="settings-title">تنظیمات</h1><p>مدیریت حساب، ظاهر و امکانات دانش‌پژوه</p></div></header>
           <div class="settings-content" id="settings-content"></div>
           <div class="settings-quick-controls" id="settings-quick-controls" hidden>
-            <button class="account-trigger" id="account-trigger" type="button" aria-label="حساب کاربری" title="حساب کاربری" aria-haspopup="dialog">
+            <button class="account-trigger" id="account-trigger" type="button" aria-label="حساب کاربری" title="حساب کاربری" >
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg><span>حساب کاربری</span>
             </button>
             <button class="icon-btn" id="theme-toggle" type="button" aria-label="تغییر حالت روشن و تاریک" title="تغییر تم روشن/تاریک">
@@ -355,6 +355,7 @@
 
   <nav class="main-tabbar" id="main-tabbar" aria-label="بخش‌های اصلی">
     <div class="main-tabbar-inner" role="tablist">
+      <span class="main-tab-indicator" aria-hidden="true"></span>
       <button class="main-tab" type="button" data-tab="question" role="tab" aria-selected="true">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21z"/><path d="M4 5.5v13A2.5 2.5 0 0 1 6.5 16H20M8 7h8M8 10.5h8"/></svg>
         <span>پرسشگر</span>
@@ -366,7 +367,7 @@
     </div>
   </nav>
 
-  <dialog class="account-dialog" id="account-dialog" aria-labelledby="account-title">
+  <section class="account-dialog account-page" id="account-dialog" aria-labelledby="account-title" hidden>
     <section class="account-panel">
       <div class="account-handle" aria-hidden="true"></div>
       <header class="account-panel-head">
@@ -374,7 +375,7 @@
           <h2 id="account-title">حساب کاربری</h2>
           <p>ورود امن با حساب پیام‌رسان ایتا</p>
         </div>
-        <button class="account-close" id="account-close" type="button" aria-label="بستن پنجره">×</button>
+        <button class="account-close" id="account-close" type="button" aria-label="بازگشت به تنظیمات">‹</button>
       </header>
 
       <div class="account-login-view" id="account-login-view">
@@ -412,7 +413,7 @@
         <p class="account-status" id="account-profile-status" role="status" aria-live="polite"></p>
       </div>
     </section>
-  </dialog>
+  </section>
 
   <dialog class="feedback-dialog" id="feedback-dialog" aria-labelledby="feedback-title">
     <form id="feedback-form" class="feedback-form">
