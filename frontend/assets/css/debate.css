@@ -105,3 +105,9 @@ span[data-value]{display:inline-block;min-width:34px;padding:0 8px;border:1px so
  .debate-metrics{grid-template-columns:1fr;}
  .debate-report:not([hidden]){inset:3dvh 3vw;width:94vw;max-height:94dvh;padding:20px 15px;}
 }
+
+/* Custom-character controls appear as a distinct advanced section. */
+.debate-advanced-settings{margin-top:12px;padding:13px;border:1px solid var(--brand-ring);border-radius:14px;background:var(--brand-soft);animation:dp-route-enter .3s ease both;}
+.debate-advanced-heading{margin:0 0 12px;color:var(--brand-ink);font-size:13px;font-weight:800;}
+.debate-advanced-settings .debate-field>label{color:var(--ink-strong);}
+@media(prefers-reduced-motion:reduce){.debate-advanced-settings{animation:none!important}}
