@@ -914,7 +914,7 @@ async function handleDebate(request, env) {
     argument: clamp(participant.argument,70),
     level: safe(participant.level,["adaptive","intro","intermediate","advanced"],"adaptive"),
     length: safe(participant.length,["short","medium","long"],"medium"),
-    tone: safe(participant.tone,["formal","calm","aggressive","critical","questioning","informal","young","socratic","assertive"],"formal")
+    tone: safe(participant.tone,["formal","calm","aggressive","critical","questioning","informal","young","taxi60","socratic","assertive"],"formal")
   };
   const userPosition = safe(body.userPosition,["support","oppose","neutral"],"neutral");
   const userMessage = typeof body.userMessage === "string" ? body.userMessage.trim().slice(0,4000) : "";
@@ -953,7 +953,7 @@ async function handleDebate(request, env) {
       : "قدرت استدلال پایین: پاسخ‌ها ساده و کوتاه باشند و ممکن است عمق و پوشش استدلالی محدود باشد؛ ادعای ساختگی نکن.";
   const lengthText = {short:"پاسخ کوتاه، حدود ۲ تا ۴ جمله",medium:"پاسخ متوسط، حدود ۱ تا ۳ بند",long:"پاسخ مفصل، حداکثر ۵ بند"}[agent.length];
   const levelText = {adaptive:"سطح علمی را با پیچیدگی موضوع و متن گفت‌وگو هماهنگ کن",intro:"با زبان مقدماتی و بدون اصطلاحات سنگین پاسخ بده",intermediate:"در سطح متوسط و با توضیح اصطلاحات پاسخ بده",advanced:"در سطح پیشرفته و با دقت مفهومی و استدلال چندمرحله‌ای پاسخ بده"}[agent.level];
-  const toneText = {formal:"رسمی",calm:"آرام و سنجیده",aggressive:"تند و جدلی",critical:"نقاد و موشکاف",questioning:"پرسشگر با پرسش‌های چالشی",informal:"غیررسمی و خودمانی",young:"جوان و متناسب با زبان فضای مجازی",socratic:"پرسشگر و سقراطی",assertive:"قاطع و جدلی"}[agent.tone];
+  const toneText = {formal:"رسمی",calm:"آرام و سنجیده",aggressive:"تند و جدلی",critical:"نقاد و موشکاف",questioning:"پرسشگر با پرسش‌های چالشی",informal:"غیررسمی و خودمانی",young:"جوان و متناسب با زبان فارسی امروزی فضای مجازی؛ طبیعی، روان و محاوره‌ای، با واژگان و اصطلاحات رایج امروز، بدون تقلید اغراق‌آمیز یا استفاده بی‌دلیل از ایموجی و فینگلیش",taxi60:"عامیانه فارسی رایج در دهه ۱۳۶۰؛ لحن خودمانی و کوچه‌بازاریِ نسل آن دوره، با اصطلاحات و تعبیرهای جاافتاده همان زمان، جمله‌های شفاهی و صمیمی، بدون واژگان مد روز فضای مجازی",socratic:"پرسشگر و سقراطی",assertive:"قاطع و جدلی"}[agent.tone];
 
   let systemPrompt, prompt;
   if (task === "report") {
