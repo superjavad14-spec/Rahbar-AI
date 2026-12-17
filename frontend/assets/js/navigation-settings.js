@@ -98,6 +98,13 @@
       }
   function navigate(route, replace=false) {
     route=clean(route);
+    const previous=lastRoute || currentRoute();
+    const wasDebate=previous==='/Debate'||previous==='/Discussion';
+    const willBeDebate=route==='/Debate'||route==='/Discussion';
+    if(wasDebate && !willBeDebate && window.__debateIsActive){
+      if(!window.confirm('مناظره یا مباحثه در حال اجراست. توقف شود و نشست برای ادامه بعدی حفظ بماند؟')) return false;
+      if(typeof window.__stopDaneshDebate==='function') window.__stopDaneshDebate();
+    }
     lastRoute=route;
     setPath(route,replace);
     if(route==='/') showHome();
@@ -126,14 +133,9 @@
   function currentRoute(){return clean(location.pathname.startsWith(base)?location.pathname.slice(base.length-1):location.pathname);}
   function back() {
     const route=currentRoute();
-    if((route==='/Debate'||route==='/Discussion') && window.__debateIsActive){
-      if(!window.confirm('مناظره یا مباحثه در حال اجراست. توقف شود و نشست برای ادامه بعدی حفظ بماند؟')) return;
-      if(typeof window.__stopDaneshDebate==='function') window.__stopDaneshDebate();
-    }
     if(route==='/Setting/Account'||route==='/Setting/Theme'||route==='/Setting/Support'||route==='/Setting/Plan') return navigate('/Setting',true);
     if(route!=='/') return navigate('/',true);
-    if(history.state && history.state.route) history.back();
-    else if(window.Eitaa?.WebApp?.close) window.Eitaa.WebApp.close();
+    if(window.Eitaa?.WebApp?.close) window.Eitaa.WebApp.close();
   }
   function updateBackButton() {
     const route=currentRoute(), web=window.Eitaa?.WebApp, button=web?.BackButton;
@@ -144,15 +146,7 @@
   const web=window.Eitaa?.WebApp;
   if(web?.onEvent) web.onEvent('backButtonClicked', back);
   $('settings-trigger')?.addEventListener('click',()=>navigate('/Setting'));
-  $('brand-home')?.addEventListener('click',event=>{
-    event.preventDefault();
-    const route=currentRoute();
-    if((route==='/Debate'||route==='/Discussion') && window.__debateIsActive){
-      if(!window.confirm('مناظره یا مباحثه در حال اجراست. توقف شود و نشست برای ادامه بعدی حفظ بماند؟')) return;
-      if(typeof window.__stopDaneshDebate==='function') window.__stopDaneshDebate();
-    }
-    navigate('/',true);
-  });
+  $('brand-home')?.addEventListener('click',event=>{event.preventDefault();navigate('/',true);});
   [['enter-leader-assistant','/Rahbar'],['enter-martyr-assistant','/Rahbar-shahid'],['enter-emam-assistant','/Emam']].forEach(([id,route])=>{
     $(id)?.addEventListener('click',event=>{if(event.isTrusted)navigate(route);});
   });
@@ -163,14 +157,7 @@
   });
   window.addEventListener('popstate',()=>{
     const route=currentRoute();
-    if((lastRoute==='/Debate'||lastRoute==='/Discussion') && route!=='/Debate' && route!=='/Discussion' && window.__debateIsActive){
-      if(!window.confirm('مناظره یا مباحثه در حال اجراست. توقف شود و نشست برای ادامه بعدی حفظ بماند؟')){
-        setPath(lastRoute,true);
-        return;
-      }
-      if(typeof window.__stopDaneshDebate==='function') window.__stopDaneshDebate();
-    }
-    navigate(route,true);
+    if(!navigate(route,true) && lastRoute) setPath(lastRoute,true);
   });
   const params=new URLSearchParams(location.search);
   const recovered=params.get('route');
