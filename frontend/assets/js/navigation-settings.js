@@ -6,6 +6,7 @@
   const settingsContent = $('settings-content'), nav = $('main-tabbar');
   if (!shell || !settingsView || !settingsContent) return;
   const routes = ['/','/Rahbar','/Rahbar-shahid','/Emam','/Nahj-al-Balagha','/Setting','/Setting/Account','/Setting/Theme','/Setting/Support','/Setting/Plan','/Debate','/Discussion'];
+  let lastRoute = null;
   const base = (() => {
     const p = location.pathname;
     const projectMarker = '/Rahbar-AI/';
@@ -97,6 +98,7 @@
       }
   function navigate(route, replace=false) {
     route=clean(route);
+    lastRoute=route;
     setPath(route,replace);
     if(route==='/') showHome();
     else if(route==='/Rahbar') showAssistant('leader-current');
@@ -151,7 +153,17 @@
     const input=$('question-input');
     if(input){input.setAttribute('inputmode','text');input.focus();input.click();}
   });
-  window.addEventListener('popstate',()=>{const route=currentRoute();navigate(route,true);});
+  window.addEventListener('popstate',()=>{
+    const route=currentRoute();
+    if((lastRoute==='/Debate'||lastRoute==='/Discussion') && route!=='/Debate' && route!=='/Discussion' && window.__debateIsActive){
+      if(!window.confirm('مناظره یا مباحثه در حال اجراست. توقف شود و نشست برای ادامه بعدی حفظ بماند؟')){
+        setPath(lastRoute,true);
+        return;
+      }
+      if(typeof window.__stopDaneshDebate==='function') window.__stopDaneshDebate();
+    }
+    navigate(route,true);
+  });
   const params=new URLSearchParams(location.search);
   const recovered=params.get('route');
   if(recovered){const route=clean(recovered);history.replaceState({route},'',urlFor(route));navigate(route,true);}
