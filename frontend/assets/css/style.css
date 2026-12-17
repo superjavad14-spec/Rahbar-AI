@@ -289,10 +289,17 @@ body.is-busy .ready-chip,body.is-busy .followup-btn{opacity:.5;pointer-events:no
 .edit-banner span{flex:1}
 .edit-cancel{border:0;background:transparent;color:var(--brand-ink);font-size:12.5px;font-weight:600;cursor:pointer;padding:2px 8px;border-radius:var(--r-xs)}
 .edit-cancel:hover{background:var(--brand-soft)}
-.composer{display:flex;align-items:flex-end;gap:8px;padding:8px 10px 8px 8px;border-radius:26px;transition:border-color var(--dur),box-shadow var(--dur)}
+.composer{display:flex;flex-direction:column;align-items:stretch;gap:6px;padding:9px 10px 8px;border-radius:26px;transition:border-color var(--dur),box-shadow var(--dur)}
 .composer:focus-within{border-color:var(--brand-ring);box-shadow:var(--shadow),0 0 0 4px var(--brand-soft),0 8px 40px rgba(25,131,95,.25)}
-.composer textarea{flex:1;min-width:0;max-height:168px;padding:9px 10px;border:0;outline:0;resize:none;background:transparent;color:var(--ink-strong);font:inherit;font-size:15px;line-height:1.8}
+.composer textarea{display:block;width:100%;min-width:0;min-height:44px;max-height:168px;padding:8px 10px;border:0;outline:0;resize:none;background:transparent;color:var(--ink-strong);font:inherit;font-size:15px;line-height:1.8}
 .composer textarea::placeholder{color:var(--muted)}
+.composer-actions{display:flex;align-items:center;gap:8px;width:100%;padding:2px 2px 0}
+.composer-actions .send-btn{order:0;flex:none;width:40px;height:40px}
+.composer-actions .voice-keyboard-btn,.composer-actions .new-chat-btn,.composer-actions .account-trigger{position:static;display:inline-flex;flex:none;align-items:center;justify-content:center;gap:6px;min-width:40px;height:40px;padding:0 10px;border:1px solid var(--line);border-radius:13px;background:var(--surface-dim);color:var(--brand-ink);box-shadow:none;font:inherit;font-size:12px;cursor:pointer}
+.composer-actions .voice-keyboard-btn svg,.composer-actions .new-chat-btn svg,.composer-actions .account-trigger svg{width:18px;height:18px;flex:none}
+.composer-actions .send-btn:hover{filter:brightness(1.06)}
+.composer-actions button:active{transform:scale(.96)}
+.app-shell[data-view="home"] .composer-actions .new-chat-btn{display:none}
 .send-btn{flex:none;width:44px;height:44px;display:grid;place-items:center;border:0;border-radius:50%;cursor:pointer;color:#fff;background:linear-gradient(135deg,var(--brand-2),var(--brand));box-shadow:0 6px 18px rgba(12,90,69,.35);transition:transform var(--dur-fast),filter var(--dur)}
 .send-btn:hover{filter:brightness(1.06)}.send-btn:active{transform:scale(.92)}
 .send-btn svg{width:22px;height:22px}
@@ -380,3 +387,5 @@ body.is-busy .ready-chip,body.is-busy .followup-btn{opacity:.5;pointer-events:no
 .voice-keyboard-btn{width:42px;height:42px;flex:none;display:grid;place-items:center;border:1px solid var(--line);border-radius:14px;background:var(--surface-dim);color:var(--brand);cursor:pointer;}
 .voice-keyboard-btn svg{width:20px;height:20px;}
 .voice-keyboard-btn:active{transform:scale(.96);}
+.voice-keyboard-btn[data-listening="true"]{color:#fff;background:var(--danger);border-color:var(--danger);box-shadow:0 0 0 4px var(--danger-soft)}
+@media(max-width:380px){.composer-actions{gap:5px}.composer-actions .voice-keyboard-btn,.composer-actions .new-chat-btn,.composer-actions .account-trigger{min-width:36px;padding-inline:8px;font-size:11px}}
