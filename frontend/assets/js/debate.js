@@ -32,7 +32,12 @@
       :'موضع ربات را انتخاب کنید و با او مناظره کنید؛ در پایان، عملکرد استدلالی شما ارزیابی می‌شود.';
     renderAgentConfigs();
   }
-  modeButtons.forEach(b=>b.addEventListener('click',()=>setMode(b.dataset.debateMode)));
+  modeButtons.forEach(b=>b.addEventListener('click',()=>{
+    setMode(b.dataset.debateMode);
+    if(!window.__dpRouteSync && window.DaneshPajouhNavigation){
+      window.DaneshPajouhNavigation.navigate(b.dataset.debateMode==='auto'?'/Discussion':'/Debate',true);
+    }
+  }));
   function agentCard(a,i){
     const stanceOptions=state.mode==='interactive'
       ?[['support','موافق موضوع'],['oppose','مخالف موضوع']]
