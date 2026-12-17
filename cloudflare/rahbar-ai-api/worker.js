@@ -471,7 +471,7 @@ function extractOfficialDiv(html, marker) {
   return String(html).slice(openEnd);
 }
 
-function officialPageText(html) {
+function officialPageText(html, fallbackTitle) {
   let source = String(html || "").replace(/<(script|style|noscript)\b[^>]*>[\s\S]*?<\/\1>/gi, " ");
   let content = extractOfficialDiv(source, 'class="Content"') ||
                 extractOfficialDiv(source, 'id="newsContentInnerSide"') ||
@@ -487,7 +487,7 @@ function officialPageText(html) {
     .replace(/<[^>]+>/g, " ");
   const text = decodeHtmlEntities(content).replace(/[\t\r ]+/g, " ").replace(/\n\s+/g, "\n")
     .replace(/\n{3,}/g, "\n\n").trim();
-  return { title:title || "صفحه رسمی KHAMENEI.IR", text:text.slice(0, 10000) };
+  return { title:title || fallbackTitle || "صفحه رسمی KHAMENEI.IR", text:text.slice(0, 10000) };
 }
 async function fetchOfficialKhameneiPage(initialUrl, parentSignal) {
   let current = officialKhameneiUrl(initialUrl);
@@ -604,8 +604,10 @@ function emamLinks(markup, baseUrl) {
   while ((m = re.exec(String(markup || ""))) !== null) {
     const raw = decodeHtmlEntities(m[1] || m[2] || "").trim();
     if (!raw) continue;
-    const safe = officialEmamUrl(new URL(raw, baseUrl).href);
+    let safe = "";
+    try { safe = officialEmamUrl(new URL(raw, baseUrl).href); } catch (e) { continue; }
     if (safe && !found.includes(safe)) found.push(safe);
+    if (found.length >= 2000) break;
   }
   return found;
 }
@@ -647,7 +649,9 @@ async function getEmamDocs(question, parentSignal) {
     const p = new URL(u).pathname;
     return !/\/(?:login|register|contactus|tag|category)\/?$/i.test(p) && !/\.xml$/i.test(p);
   }).map(url => {
-    const pathTokens = tok(decodeURIComponent(new URL(url).pathname.replace(/[-_/]/g, " ")));
+    let decodedPath = new URL(url).pathname;
+    try { decodedPath = decodeURIComponent(decodedPath); } catch (e) {}
+    const pathTokens = tok(decodedPath.replace(/[-_/]/g, " "));
     const hits = terms.filter(t => pathTokens.includes(t)).length;
     return {url, score:hits};
   }).sort((a,b) => b.score-a.score);
@@ -658,7 +662,7 @@ async function getEmamDocs(question, parentSignal) {
       if (!r.ok || !officialEmamUrl(r.url || item.url)) return null;
       const type = r.headers.get("content-type") || "";
       if (type && !/text\/html|application\/xhtml\+xml/i.test(type)) return null;
-      const parsed = officialPageText(await r.text());
+      const parsed = officialPageText(await r.text(), "صفحه رسمی EMAM.COM");
       if (parsed.text.length < 120) return null;
       return {title:parsed.title, type:"صفحه رسمی EMAM.COM", text:parsed.text, url:officialEmamUrl(r.url || item.url), date:dateOf(parsed.title+" "+parsed.text)};
     } catch (e) {
