@@ -814,7 +814,7 @@ function normalizeRefs(refs) {
     } else if (item && typeof item === 'object') {
       title = item.title || item.document_title || item.doc_title || item.name || item.document || item.source || '';
       type = item.type || item.kind || '';
-      url = safeReferenceUrl(item.url || item.link || '', state.activeAssistant === 'leader-martyr');
+      url = safeReferenceUrl(item.url || item.link || '', state.activeAssistant === 'leader-martyr' || state.activeAssistant === 'emam');
     }
     title = String(title || '').replace(/\s+/g, ' ').trim();
     if (!title) return;
