@@ -193,5 +193,4 @@
   $('debate-back-setup').addEventListener('click',()=>{if(state.busy)return;live.hidden=true;setup.hidden=false;});
   setMode('interactive');
   shell.dataset.mainTab='question';
-  if(nav)nav.hidden=true;
 })();
