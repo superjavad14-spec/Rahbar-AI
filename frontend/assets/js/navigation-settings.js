@@ -1,0 +1,177 @@
+/* Navigation, page routes, settings and Eitaa BackButton for Danesh-Pajouh. */
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const shell = $('app-shell'), main = $('app-body'), settingsView = $('settings-view');
+  const settingsContent = $('settings-content'), nav = $('main-tabbar');
+  if (!shell || !settingsView || !settingsContent) return;
+  const routes = ['/','/Rahbar','/Rahbar-shahid','/Emam','/Nahj-al-Balagha','/Setting','/Setting/Account','/Setting/Theme','/Setting/Support','/Setting/Plan','/Debate','/Discussion'];
+  let lastRoute = null;
+  const base = (() => {
+    const p = location.pathname;
+    const projectMarker = '/Rahbar-AI/';
+    const projectIndex = p.indexOf(projectMarker);
+    if (projectIndex >= 0) return p.slice(0, projectIndex + projectMarker.length);
+    const marker = '/Setting';
+    const i = p.indexOf(marker);
+    if (i >= 0) return p.slice(0,i+1);
+    return p.endsWith('/index.html') ? p.slice(0,-10) : (p.endsWith('/') ? p : p.slice(0,p.lastIndexOf('/')+1));
+  })();
+  const clean = value => {
+    let p = String(value || '/');
+    if (p.startsWith(base)) p = p.slice(base.length - 1);
+    if (!p || p === '/index.html') return '/';
+    p = p.split('?')[0];
+    while (p.length > 1 && p.endsWith('/')) p = p.slice(0,-1);
+    if (!p) p = '/';
+    return routes.includes(p) ? p : '/';
+  };
+  function urlFor(route){ return base + (route === '/' ? '' : route.slice(1)); }
+  function setPath(route, replace) {
+    const target = urlFor(route);
+    if (replace) history.replaceState({route},'',target);
+    else history.pushState({route},'',target);
+  }
+  function hideMainViews() {
+    ['home-view','start-view','chat-view','debate-view'].forEach(id=>{const el=$(id);if(el)el.hidden=true;});
+    if ($('composer-dock')) $('composer-dock').hidden=true;
+    settingsView.hidden=true;
+  }
+  function showHome() {
+    hideMainViews();
+    if(main) main.hidden=false;
+    settingsView.hidden=true;
+    if ($('home-view')) $('home-view').hidden=false;
+    if ($('composer-dock')) $('composer-dock').hidden=false;
+    if (nav) nav.hidden=false;
+    shell.dataset.view='home';
+    shell.dataset.mainTab='question';
+  }
+  function showAssistant(id) {
+    hideMainViews();
+    if(main) main.hidden=false;
+    if ($('composer-dock')) $('composer-dock').hidden=false;
+    if (nav) nav.hidden=true;
+    const button = id==='leader-martyr' ? $('enter-martyr-assistant') : id==='emam' ? $('enter-emam-assistant') : $('enter-leader-assistant');
+    if (button) button.click();
+    shell.dataset.view='assistant';
+  }
+  function renderSettings(route) {
+    hideMainViews();
+    if(main) main.hidden=true;
+    settingsView.hidden=false;
+    if (nav) nav.hidden=true;
+    if ($('composer-dock')) $('composer-dock').hidden=true;
+    shell.dataset.view='settings';
+    const title = route === '/Setting/Account' ? 'حساب کاربری' : route === '/Setting/Theme' ? 'ظاهر و تم' :
+      route === '/Setting/Support' ? 'پشتیبانی' : route === '/Setting/Plan' ? 'طرح و توکن‌ها' : 'تنظیمات';
+    $('settings-title').textContent=title;
+    const quickControls=$('settings-quick-controls');
+    if(quickControls) quickControls.hidden=route!=='/Setting/Account' && route!=='/Setting/Theme';
+    if($('account-trigger')) $('account-trigger').hidden=route!=='/Setting/Account';
+    if($('theme-toggle')) $('theme-toggle').hidden=route!=='/Setting/Theme';
+    const back = '<button type="button" class="settings-back-inline" data-settings-back>بازگشت</button>';
+    const card=(icon,label,desc,path)=>'<button type="button" class="settings-item" data-route="'+path+'"><span class="settings-item-icon">'+icon+'</span><span class="settings-item-copy"><strong>'+label+'</strong><small>'+desc+'</small></span><span class="settings-chevron">‹</span></button>';
+    if(route==='/Setting') {
+      settingsContent.innerHTML =
+        '<div class="settings-quick-controls">'+
+        '<button class="settings-item" id="settings-account-open" type="button"><span class="settings-item-icon">♙</span><span class="settings-item-copy"><strong>حساب کاربری</strong><small>ورود و اطلاعات حساب ایتا</small></span><span class="settings-chevron">‹</span></button>'+
+        '<button class="settings-item" data-route="/Setting/Theme" type="button"><span class="settings-item-icon">◐</span><span class="settings-item-copy"><strong>ظاهر و تم</strong><small>حالت روشن یا تاریک</small></span><span class="settings-chevron">‹</span></button>'+
+        '<button class="settings-item" data-route="/Setting/Plan" type="button"><span class="settings-item-icon">◇</span><span class="settings-item-copy"><strong>طرح و توکن‌ها</strong><small>وضعیت طرح فعلی و طرح‌های آینده</small></span><span class="settings-chevron">‹</span></button>'+
+        '<button class="settings-item" data-route="/Setting/Support" type="button"><span class="settings-item-icon">؟</span><span class="settings-item-copy"><strong>پشتیبانی</strong><small>ارتباط با پشتیبانی دانش‌پژوه</small></span><span class="settings-chevron">‹</span></button>'+
+        '</div><p class="settings-footnote">تنظیمات این نسخه در همین دستگاه اعمال می‌شوند؛ امکانات وابسته به سرویس خارجی تا زمان پیکربندی فعال نخواهند شد.</p>';
+    } else if(route==='/Setting/Account') {
+      settingsContent.innerHTML = back + '<div class="settings-panel"><h2>حساب ایتا</h2><p>برای ورود یا مشاهده اطلاعات حساب از پنجره رسمی حساب استفاده کنید.</p><button type="button" class="settings-primary" id="settings-open-account">مدیریت حساب کاربری</button></div>';
+    } else if(route==='/Setting/Theme') {
+      settingsContent.innerHTML = back + '<div class="settings-panel"><h2>حالت نمایش</h2><p>حالت روشن و تاریک برای کل برنامه ذخیره می‌شود.</p><div class="settings-theme-row"><span>تغییر حالت روشن / تاریک</span><button type="button" class="settings-primary" id="settings-theme-toggle">تغییر تم</button></div></div>';
+    } else if(route==='/Setting/Plan') {
+      settingsContent.innerHTML = back + '<div class="settings-panel"><div class="plan-current"><span>طرح فعلی</span><strong>رایگان (Free)</strong><small>همه کاربران در این نسخه در طرح رایگان هستند. مصرف توکن هنوز در سامانه ثبت و محاسبه نمی‌شود.</small></div><div class="plan-list"><article><strong>Plus</strong><span>به‌زودی</span><p>هنوز امکان خرید یا فعال‌سازی وجود ندارد.</p></article><article><strong>Pro</strong><span>به‌زودی</span><p>هنوز امکان خرید یا فعال‌سازی وجود ندارد.</p></article></div></div>';
+    } else if(route==='/Setting/Support') {
+      settingsContent.innerHTML = back + '<div class="settings-panel"><h2>پشتیبانی</h2><p>در حال حاضر کانال پشتیبانی و اتصال ایتایار هنوز پیکربندی نشده است.</p><p class="settings-warning">ارسال پیام و شناسه کاربری به کانال تا زمان ارائه شناسه کانال و اطلاعات اتصال ایتایار غیرفعال است. هیچ اطلاعاتی به مقصد نامشخص ارسال نمی‌شود.</p></div>';
+    }
+    const openAccount = () => { const t=$('account-trigger'); if(t)t.click(); };
+    $('settings-open-account')?.addEventListener('click',openAccount);
+    $('settings-account-open')?.addEventListener('click',openAccount);
+    $('settings-theme-toggle')?.addEventListener('click',()=>{$('theme-toggle')?.click();});
+    settingsContent.querySelectorAll('[data-route]').forEach(el=>el.addEventListener('click',()=>navigate(el.dataset.route)));
+    settingsContent.querySelectorAll('[data-settings-back]').forEach(el=>el.addEventListener('click',()=>navigate('/Setting')));
+      }
+  function navigate(route, replace=false) {
+    route=clean(route);
+    const previous=lastRoute || currentRoute();
+    const wasDebate=previous==='/Debate'||previous==='/Discussion';
+    const willBeDebate=route==='/Debate'||route==='/Discussion';
+    if(wasDebate && !willBeDebate && window.__debateIsActive){
+      if(!window.confirm('مناظره یا مباحثه در حال اجراست. توقف شود و نشست برای ادامه بعدی حفظ بماند؟')) return false;
+      if(typeof window.__stopDaneshDebate==='function') window.__stopDaneshDebate();
+    }
+    lastRoute=route;
+    setPath(route,replace);
+    if(route==='/') showHome();
+    else if(route==='/Rahbar') showAssistant('leader-current');
+    else if(route==='/Rahbar-shahid') showAssistant('leader-martyr');
+    else if(route==='/Emam') showAssistant('emam');
+    else if(route==='/Nahj-al-Balagha') { showHome(); window.alert('دستیار نهج‌البلاغه تا زمان آماده‌شدن منابع و شرح‌های معتبر غیرفعال می‌ماند.'); }
+    else if(route.startsWith('/Setting')) renderSettings(route);
+    else if(route==='/Debate'||route==='/Discussion') {
+      hideMainViews();
+      if(main) main.hidden=false;
+      if (nav) nav.hidden=true;
+      if ($('composer-dock')) $('composer-dock').hidden=true;
+      shell.dataset.mainTab='debate';
+      const debateView=$('debate-view');
+      if(debateView) debateView.hidden=false;
+      document.querySelectorAll('.main-tab').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.tab==='debate')));
+      shell.dataset.view='debate';
+      window.__dpRouteSync=true;
+      if(route==='/Discussion') document.querySelector('[data-debate-mode="auto"]')?.click();
+      else document.querySelector('[data-debate-mode="interactive"]')?.click();
+      window.__dpRouteSync=false;
+    }
+    updateBackButton();
+  }
+  function currentRoute(){return clean(location.pathname.startsWith(base)?location.pathname.slice(base.length-1):location.pathname);}
+  function back() {
+    const route=currentRoute();
+    if(route==='/Setting/Account'||route==='/Setting/Theme'||route==='/Setting/Support'||route==='/Setting/Plan') return navigate('/Setting',true);
+    if(route!=='/') return navigate('/',true);
+    if(window.Eitaa?.WebApp?.close) window.Eitaa.WebApp.close();
+  }
+  function updateBackButton() {
+    const route=currentRoute(), web=window.Eitaa?.WebApp, button=web?.BackButton;
+    if(!button || typeof button.show!=='function' || typeof button.hide!=='function')return;
+    if(route!=='/') button.show();
+    else button.hide();
+  }
+  const web=window.Eitaa?.WebApp;
+  if(web?.onEvent) web.onEvent('backButtonClicked', back);
+  $('settings-trigger')?.addEventListener('click',()=>navigate('/Setting'));
+  $('brand-home')?.addEventListener('click',event=>{event.preventDefault();navigate('/',true);});
+  [['enter-leader-assistant','/Rahbar'],['enter-martyr-assistant','/Rahbar-shahid'],['enter-emam-assistant','/Emam']].forEach(([id,route])=>{
+    $(id)?.addEventListener('click',event=>{if(event.isTrusted)navigate(route);});
+  });
+  $('settings-back')?.addEventListener('click',back);
+  $('voice-keyboard-btn')?.addEventListener('click',()=>{
+    const input=$('question-input');
+    if(input){input.setAttribute('inputmode','text');input.focus();input.click();}
+  });
+  window.addEventListener('popstate',()=>{
+    const route=currentRoute();
+    if(!navigate(route,true) && lastRoute) setPath(lastRoute,true);
+  });
+  const params=new URLSearchParams(location.search);
+  const recovered=params.get('route');
+  if(recovered){const route=clean(recovered);history.replaceState({route},'',urlFor(route));navigate(route,true);}
+  else {
+    const route=currentRoute();
+    if(route!=='/') navigate(route,true);
+    else updateBackButton();
+  }
+  document.addEventListener('click',event=>{
+    const tab=event.target.closest('[data-tab]');
+    if(!tab || !event.isTrusted)return;
+    if(tab.dataset.tab==='debate') navigate('/Debate');
+    else if(tab.dataset.tab==='question') navigate('/');
+  });
+  window.DaneshPajouhNavigation={navigate,back};
+})();

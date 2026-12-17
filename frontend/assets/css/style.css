@@ -376,3 +376,7 @@ body.is-busy .ready-chip,body.is-busy .followup-btn{opacity:.5;pointer-events:no
   line-height:1.7;white-space:nowrap;
 }
 .hero-title + .assistant-experimental-tag{margin-top:7px}
+
+.voice-keyboard-btn{width:42px;height:42px;flex:none;display:grid;place-items:center;border:1px solid var(--line);border-radius:14px;background:var(--surface-dim);color:var(--brand);cursor:pointer;}
+.voice-keyboard-btn svg{width:20px;height:20px;}
+.voice-keyboard-btn:active{transform:scale(.96);}

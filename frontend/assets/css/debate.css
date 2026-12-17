@@ -82,3 +82,27 @@ span[data-value]{display:inline-block;min-width:34px;padding:0 8px;border:1px so
 .app-shell[data-main-tab="question"] .home-view{padding-bottom:110px}
 .app-shell[data-main-tab="debate"] .app-body{padding-bottom:82px}
 @media(min-width:700px){.main-tabbar{padding-bottom:12px}.main-tabbar-inner{width:360px}}
+
+/* Messenger-like transcript and modal analysis report. */
+.debate-transcript{display:flex;flex-direction:column;gap:13px;padding:8px 2px;}
+.debate-turn{width:min(88%,660px);padding:13px 15px;border-radius:18px;box-shadow:var(--shadow-1);}
+.debate-turn.user{align-self:flex-start;border-inline-start:1px solid var(--line);border-inline-end:4px solid var(--accent);border-bottom-right-radius:5px;background:var(--brand-soft);}
+.debate-turn.agent{align-self:flex-end;border-inline-start:4px solid var(--brand);border-inline-end:1px solid var(--line);border-bottom-left-radius:5px;background:var(--surface-dim);}
+.debate-turn-head{font-size:12px;margin-bottom:8px;}
+.debate-turn p{font-size:14px;line-height:2.05;}
+.debate-metrics{grid-template-columns:repeat(2,minmax(0,1fr));}
+.debate-metrics .debate-field{padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--surface);}
+.debate-metrics label{display:flex;justify-content:space-between;gap:6px;align-items:center;font-size:12px;}
+.debate-metrics b{color:var(--brand);font-variant-numeric:tabular-nums;}
+.debate-metrics input[type=range]{width:100%;accent-color:var(--brand);min-height:24px;}
+.debate-report[hidden]{display:none!important;}
+.debate-report:not([hidden]){position:fixed;z-index:150;inset:5dvh 4vw;margin:auto;width:min(760px,92vw);max-height:90dvh;overflow:auto;padding:22px 20px 26px;border:1px solid var(--brand-ring);border-radius:22px;background:var(--glass-2);box-shadow:0 0 0 100vmax rgba(5,16,12,.62),var(--shadow-3);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);}
+.debate-report h3{padding-inline-end:38px;font-size:18px;}
+.debate-report-body{white-space:pre-wrap;line-height:2.15;}
+.debate-report-close{position:absolute;inset-block-start:12px;inset-inline-end:12px;width:34px;height:34px;border:1px solid var(--line);border-radius:50%;background:var(--surface);color:var(--ink);font-size:22px;cursor:pointer;}
+#debate-continue:not([hidden]){border-color:var(--brand-ring);color:var(--brand-ink);background:var(--brand-soft);}
+@media(max-width:650px){
+ .debate-turn{width:94%;padding:12px;}
+ .debate-metrics{grid-template-columns:1fr;}
+ .debate-report:not([hidden]){inset:3dvh 3vw;width:94vw;max-height:94dvh;padding:20px 15px;}
+}

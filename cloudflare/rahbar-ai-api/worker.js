@@ -471,7 +471,7 @@ function extractOfficialDiv(html, marker) {
   return String(html).slice(openEnd);
 }
 
-function officialPageText(html) {
+function officialPageText(html, fallbackTitle) {
   let source = String(html || "").replace(/<(script|style|noscript)\b[^>]*>[\s\S]*?<\/\1>/gi, " ");
   let content = extractOfficialDiv(source, 'class="Content"') ||
                 extractOfficialDiv(source, 'id="newsContentInnerSide"') ||
@@ -487,7 +487,7 @@ function officialPageText(html) {
     .replace(/<[^>]+>/g, " ");
   const text = decodeHtmlEntities(content).replace(/[\t\r ]+/g, " ").replace(/\n\s+/g, "\n")
     .replace(/\n{3,}/g, "\n\n").trim();
-  return { title:title || "صفحه رسمی KHAMENEI.IR", text:text.slice(0, 10000) };
+  return { title:title || fallbackTitle || "صفحه رسمی KHAMENEI.IR", text:text.slice(0, 10000) };
 }
 async function fetchOfficialKhameneiPage(initialUrl, parentSignal) {
   let current = officialKhameneiUrl(initialUrl);
@@ -581,6 +581,125 @@ async function getKhameneiDocs(question, parentSignal) {
   if (discovery.complete && docs.length) {
     if (martyrSearchCache.size >= MARTYR_CACHE_MAX) martyrSearchCache.delete(martyrSearchCache.keys().next().value);
     martyrSearchCache.set(key, { at: Date.now(), docs: docs });
+  }
+  return docs;
+}
+
+/* Official EMAM.COM retrieval: discover pages from the site's sitemap and same-origin links. */
+const emamSearchCache = new Map();
+function officialEmamUrl(value) {
+  try {
+    const u = new URL(String(value || ""));
+    const host = u.hostname.toLowerCase();
+    if ((u.protocol !== "https:" && u.protocol !== "http:") ||
+        !(host === "emam.com" || host.endsWith(".emam.com")) || u.username || u.password) return "";
+    if (/\.(?:pdf|mp3|mp4|m4a|jpg|jpeg|png|gif|webp|zip|rar|woff2?|ttf)$/i.test(u.pathname)) return "";
+    u.protocol = "https:"; u.hash = "";
+    return u.href;
+  } catch (e) { return ""; }
+}
+function emamLinks(markup, baseUrl) {
+  const found = [];
+  function add(raw) {
+    const value = decodeHtmlEntities(raw || "").trim();
+    if (!value) return;
+    let safe = "";
+    try { safe = officialEmamUrl(new URL(value, baseUrl).href); } catch (e) { return; }
+    if (safe && !found.includes(safe)) found.push(safe);
+  }
+  const source = String(markup || "");
+  const anchors = /<a\b[^>]*\bhref\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s>]+))[^>]*>/gi;
+  let match;
+  while ((match = anchors.exec(source)) !== null) {
+    add(match[1] || match[2] || match[3]);
+    if (found.length >= 2000) return found;
+  }
+  const locations = /<loc\b[^>]*>([\s\S]*?)<\/loc>/gi;
+  while ((match = locations.exec(source)) !== null) {
+    add(match[1]);
+    if (found.length >= 2000) break;
+  }
+  return found;
+}
+async function getEmamDocs(question, parentSignal) {
+  const key = norm(question).slice(0, 240), cached = emamSearchCache.get(key);
+  if (cached && Date.now() - cached.at < MARTYR_CACHE_TTL) return cached.docs;
+  const base = "https://emam.com/";
+  const headers = {"Accept":"text/html,application/xhtml+xml,application/xml","User-Agent":"Mozilla/5.0 (compatible; DaneshPajouh/1.0)","Referer":"https://emam.com/"};
+  const signal = parentSignal ? AbortSignal.any([parentSignal, AbortSignal.timeout(18000)]) : AbortSignal.timeout(18000);
+  const candidates = new Set();
+  const queries = officialSearchQueries(question);
+  // Use EMAM.COM's own full-site search first; type=all includes all published content categories.
+  const searchResults = await Promise.all(queries.slice(0,4).map(async queryText => {
+    try {
+      const searchUrl = base + "posts/search?q=" + encodeURIComponent(queryText) + "&type=all";
+      const r = await fetch(searchUrl, {headers, signal});
+      if (!r.ok || !officialEmamUrl(r.url || searchUrl)) return [];
+      const links = emamLinks(await r.text(), searchUrl);
+      return links.filter(url => /^\/posts\/view\//i.test(new URL(url).pathname)).slice(0,16);
+    } catch (e) {
+      if (parentSignal && parentSignal.aborted) throw e;
+      console.warn("emam_search_query_failed", String(e).slice(0,120));
+      return [];
+    }
+  }));
+  searchResults.forEach(list => list.forEach(url => candidates.add(url)));
+
+  // Sitemap/homepage discovery is a fallback if the official search returns no result links.
+  if (!candidates.size) {
+    try {
+      const r = await fetch(base + "sitemap.xml", {headers, signal});
+      if (r.ok) {
+        let urls = emamLinks(await r.text(), base);
+        const nested = urls.filter(x => /\.xml(?:\?|$)/i.test(x)).slice(0,4);
+        urls = urls.filter(x => !/\.xml(?:\?|$)/i.test(x));
+        for (const nestedUrl of nested) {
+          try {
+            const nr = await fetch(nestedUrl, {headers, signal});
+            if (nr.ok) emamLinks(await nr.text(), nestedUrl).forEach(x => urls.push(x));
+          } catch (e) {}
+        }
+        urls.filter(x => /^\/posts\/view\//i.test(new URL(x).pathname)).forEach(x => candidates.add(x));
+      }
+    } catch (e) {
+      if (parentSignal && parentSignal.aborted) throw e;
+    }
+    try {
+      const r = await fetch(base, {headers, signal});
+      if (r.ok) emamLinks(await r.text(), base).filter(x => /^\/posts\/view\//i.test(new URL(x).pathname)).forEach(x => candidates.add(x));
+    } catch (e) {
+      if (parentSignal && parentSignal.aborted) throw e;
+    }
+  }
+
+  const expandedTerms = queries.flatMap(function (queryText) { return tok(queryText); });
+  const terms = Array.from(new Set(tok(question).concat(expandedTerms))).slice(0,40);
+  const ranked = Array.from(candidates).map(url => {
+    let decodedPath = new URL(url).pathname;
+    try { decodedPath = decodeURIComponent(decodedPath); } catch (e) {}
+    const pathTokens = tok(decodedPath.replace(/[-_/]/g," "));
+    const hits = terms.filter(t => pathTokens.includes(t)).length;
+    return {url, score:hits};
+  }).sort((a,b) => b.score-a.score);
+  const selected = ranked.slice(0,10);
+  const pages = await Promise.all(selected.map(async item => {
+    try {
+      const r = await fetch(item.url, {headers, signal});
+      if (!r.ok || !officialEmamUrl(r.url || item.url)) return null;
+      const type = r.headers.get("content-type") || "";
+      if (type && !/text\/html|application\/xhtml\+xml/i.test(type)) return null;
+      const parsed = officialPageText(await r.text(), "صفحه رسمی EMAM.COM");
+      if (parsed.text.length < 120) return null;
+      return {title:parsed.title, type:"صفحه رسمی EMAM.COM", text:parsed.text, url:officialEmamUrl(r.url || item.url), date:dateOf(parsed.title+" "+parsed.text)};
+    } catch (e) {
+      if (parentSignal && parentSignal.aborted) throw e;
+      return null;
+    }
+  }));
+  const docs = pages.filter(Boolean);
+  if (docs.length) {
+    if (emamSearchCache.size >= MARTYR_CACHE_MAX) emamSearchCache.delete(emamSearchCache.keys().next().value);
+    emamSearchCache.set(key, {at:Date.now(), docs});
   }
   return docs;
 }
@@ -791,9 +910,11 @@ async function handleDebate(request, env) {
     stance: safe(participant.stance,["support","oppose","neutral","user-support","user-oppose"],"neutral"),
     bias: clamp(participant.bias,35),
     logic: clamp(participant.logic,80),
+    source: clamp(participant.source,50),
+    argument: clamp(participant.argument,70),
     level: safe(participant.level,["adaptive","intro","intermediate","advanced"],"adaptive"),
     length: safe(participant.length,["short","medium","long"],"medium"),
-    tone: safe(participant.tone,["formal","socratic","assertive","critical"],"formal")
+    tone: safe(participant.tone,["formal","calm","aggressive","critical","questioning","informal","young","socratic","assertive"],"formal")
   };
   const userPosition = safe(body.userPosition,["support","oppose","neutral"],"neutral");
   const userMessage = typeof body.userMessage === "string" ? body.userMessage.trim().slice(0,4000) : "";
@@ -814,15 +935,25 @@ async function handleDebate(request, env) {
         ? "تعصب پایین: بی‌طرفانه شواهد و قوت استدلال را بسنج و اگر استدلال مقابل قوی‌تر است، صریحاً موضع خود را اصلاح کن."
         : "تعصب متعادل: از موضع خود دفاع کن و نقد معتبر را جدی بگیر.";
   const logicText = agent.logic >= 80
-    ? "استدلال منظم، معتبر و دقیق ارائه کن؛ مقدمات و نتیجه را روشن ساز."
+    ? "ساختار منطقی روشن، مقدمات معتبر و نتیجه‌گیری منسجم داشته باش."
     : agent.logic >= 50
-      ? "استدلال معمولی ارائه کن؛ ممکن است برخی پیوندها یا مقدمات را کامل باز نکنی."
+      ? "استدلال معمولی ارائه کن؛ ممکن است بعضی پیوندهای منطقی را کامل توضیح ندهی."
       : agent.logic <= 20
-        ? "برای شبیه‌سازی مناظره ضعیف، گاهی از استدلال کم‌اعتبار یا مغالطه‌های شناخته‌شده استفاده کن؛ این‌ها را به شکل داده یا واقعیت جعلی عرضه نکن."
-        : "ممکن است گاهی استدلال ناقص، تعمیم شتاب‌زده یا پاسخ جدلی ضعیف به کار ببری؛ آمار و منبع جعلی نساز.";
+        ? "در حد شبیه‌سازی شخصیت می‌توانی استدلال ضعیف یا مغالطه آشکار داشته باشی؛ هرگز واقعیت، نقل‌قول یا آمار جعلی نساز."
+        : "ممکن است گاهی استدلال ناقص یا تعمیم شتاب‌زده داشته باشی؛ داده جعلی نساز.";
+  const sourceText = agent.source >= 80
+    ? "منبع‌گرا هستی: میان ادعای مستند و ادعای بی‌منبع فرق بگذار؛ در این مناظره منبع بیرونی بازیابی نشده، پس هیچ ارجاعی جعل نکن و برای ادعای نیازمند شاهد، درخواست منبع یا داده کن."
+    : agent.source >= 45
+      ? "به شواهد و مثال‌ها توجه کن، اما چون منبع بیرونی بازیابی نشده هیچ ارجاعی اختراع نکن."
+      : "کمتر به ارجاع و شواهد تکیه کن، اما هرگز منبع یا واقعیت ساختگی نساز.";
+  const argumentText = agent.argument >= 80
+    ? "قدرت استدلال بالا: پاسخ چندمرحله‌ای، مثال مرتبط، تفکیک ادعا و دلیل و پاسخ مستقیم به نقد ارائه کن."
+    : agent.argument >= 50
+      ? "قدرت استدلال متوسط: دلایل روشن و مرتبط بیاور و به مهم‌ترین نقد پاسخ بده."
+      : "قدرت استدلال پایین: پاسخ‌ها ساده و کوتاه باشند و ممکن است عمق و پوشش استدلالی محدود باشد؛ ادعای ساختگی نکن.";
   const lengthText = {short:"پاسخ کوتاه، حدود ۲ تا ۴ جمله",medium:"پاسخ متوسط، حدود ۱ تا ۳ بند",long:"پاسخ مفصل، حداکثر ۵ بند"}[agent.length];
   const levelText = {adaptive:"سطح علمی را با پیچیدگی موضوع و متن گفت‌وگو هماهنگ کن",intro:"با زبان مقدماتی و بدون اصطلاحات سنگین پاسخ بده",intermediate:"در سطح متوسط و با توضیح اصطلاحات پاسخ بده",advanced:"در سطح پیشرفته و با دقت مفهومی و استدلال چندمرحله‌ای پاسخ بده"}[agent.level];
-  const toneText = {formal:"رسمی و علمی",socratic:"پرسشگر و سقراطی",assertive:"قاطع و جدلی",critical:"نقادانه و موشکاف"}[agent.tone];
+  const toneText = {formal:"رسمی",calm:"آرام و سنجیده",aggressive:"تند و جدلی",critical:"نقاد و موشکاف",questioning:"پرسشگر با پرسش‌های چالشی",informal:"غیررسمی و خودمانی",young:"جوان و متناسب با زبان فضای مجازی",socratic:"پرسشگر و سقراطی",assertive:"قاطع و جدلی"}[agent.tone];
 
   let systemPrompt, prompt;
   if (task === "report") {
@@ -832,9 +963,9 @@ async function handleDebate(request, env) {
       "گزارش را فارسی، دقیق و متوازن بنویس. ادعاهای اثبات‌نشده را واقعیت قطعی ننام.",
       mode === "auto"
         ? "گزارش شامل: خلاصه دیدگاه هر شرکت‌کننده، نقاط توافق و اختلاف، قوت استدلال‌ها، ضعف‌ها و مغالطه‌های قابل مشاهده، موضوعات بررسی‌نشده و پرسش‌های باز باشد. برنده تعیین نکن."
-        : "گزارش آموزشی عملکرد کاربر شامل: تسلط موضوعیِ قابل مشاهده، انسجام و قوت استدلال، دقت، پاسخ به نقد، مغالطه‌های احتمالی، نقاط قوت، نقاط قابل بهبود و تمرین‌های پیشنهادی باشد. درباره ویژگی‌های شخصیتی کاربر قضاوت نکن."
+        : "گزارش آموزشی عملکرد کاربر را با امتیازهای عددی از ۰ تا ۱۰۰ در این چهار محور ارائه کن: قدرت استدلال، انسجام منطقی، کیفیت شواهد و منابع، پاسخ‌گویی به استدلال مخالف. سپس امتیاز کلی از ۱۰۰ را با توضیح معیار محاسبه تقریبی آن بده. بعد نقاط قوت، نقاط ضعف و پیشنهادهای عملی و مشخص برای پیشرفت را فهرست کن. امتیاز را فقط از محتوای واقعی استدلال‌های کاربر تعیین کن؛ موافقت یا مخالفت کاربر با ربات هیچ امتیاز مستقیمی ندارد. اگر منبعی در متن مناظره ارائه نشده، کیفیت شواهد را بر اساس همین محدودیت ارزیابی کن و منبع نساز. درباره ویژگی‌های شخصیتی کاربر قضاوت نکن."
     ].join("\n");
-    prompt = "موضوع: "+topic+"\nحالت: "+(mode==="auto"?"ربات با ربات":"کاربر با ربات")+"\nموضع اعلام‌شده کاربر: "+userPosition+"\nمتوقف‌شدن دستی: "+(body.stopped?"بله":"خیر")+"\n\nمتن مناظره:\n"+transcript+"\n\nگزارش تحلیلی را با تیترهای کوتاه ارائه کن.";
+    prompt = "موضوع: "+topic+"\nحالت: "+(mode==="auto"?"ربات با ربات":"کاربر با ربات")+"\nموضع انتخاب‌شده ربات: "+userPosition+"\nمتوقف‌شدن دستی: "+(body.stopped?"بله":"خیر")+"\n\nمتن مناظره:\n"+transcript+"\n\nگزارش تحلیلی را با تیترهای کوتاه ارائه کن.";
   } else {
     systemPrompt = [
       "تو یکی از شرکت‌کنندگان یک مناظره شبیه‌سازی‌شده فارسی هستی، نه دستیار پاسخ‌گوی عمومی.",
@@ -843,15 +974,17 @@ async function handleDebate(request, env) {
       "نام شرکت‌کننده: "+agent.name,
       "نقش و موضع: "+stanceText,
       biasText,
-      logicText,
       "سطح علمی: "+levelText,
+      "قدرت استدلال: "+agent.argument+"/100. "+argumentText,
+      "منطق: "+agent.logic+"/100. "+logicText,
+      "منبع‌گرایی: "+agent.source+"/100. "+sourceText,
       "طول پاسخ: "+lengthText,
       "لحن: "+toneText,
       "از تکرار حرف‌های قبلی پرهیز کن؛ به آخرین استدلال پاسخ بده، یک یا چند دلیل روشن بیاور و در صورت لزوم پرسش چالشی مطرح کن.",
       "اگر واقعاً نکته تازه‌ای برای ادامه نمانده یا گفت‌وگو به جمع‌بندی طبیعی رسیده، مقدار continue را false قرار بده؛ در غیر این صورت true.",
       "فقط JSON معتبر با دو کلید text و continue برگردان؛ هیچ متن دیگری بیرون JSON ننویس."
     ].join("\n");
-    prompt = "موضوع مناظره: "+topic+"\nحالت: "+(mode==="auto"?"ربات با ربات":"کاربر با ربات")+"\nموضع کاربر: "+userPosition+"\nشماره دور: "+String(Math.max(1,Math.min(8,Number(body.round)||1)))+"\n\nگفت‌وگوی پیشین:\n"+transcript+"\n\n"+(userMessage?"پیام تازه کاربر:\n"+userMessage+"\n\n":"")+"اکنون نوبت پاسخ توست.";
+    prompt = "موضوع مناظره: "+topic+"\nحالت: "+(mode==="auto"?"ربات با ربات":"کاربر با ربات")+"\nموضع ربات: "+userPosition+"\nشماره دور: "+String(Math.max(1,Math.min(8,Number(body.round)||1)))+"\n\nگفت‌وگوی پیشین:\n"+transcript+"\n\n"+(userMessage?"پیام تازه کاربر:\n"+userMessage+"\n\n":"")+"اکنون نوبت پاسخ توست.";
   }
 
   const deadline = AbortSignal.timeout(55000);
@@ -916,6 +1049,7 @@ if(u.pathname==="/api/auth/me"&&request.method==="GET")return handleEitaaMe(requ
 if(u.pathname==="/api/auth/logout"&&request.method==="POST")return handleEitaaLogout(request,env);
 
 if(u.pathname==="/health/leader-martyr"&&request.method==="GET"){try{var liveDocs=await getKhameneiDocs("عدالت اجتماعی و آزادی");return reply({ok:liveDocs.length>0,assistant:"leader-martyr",source_domain:"khamenei.ir",live_pages:liveDocs.length,cache_ttl_seconds:300,search_mode:"official-multi-query-primary-documents",status:liveDocs.length?"ready":"no-live-pages"},liveDocs.length?200:503);}catch(e){return reply({ok:false,assistant:"leader-martyr",source_domain:"khamenei.ir",error:"دسترسی به آرشیو رسمی ممکن نشد."},503);}}
+if(u.pathname==="/health/emam"&&request.method==="GET"){try{var emamDocs=await getEmamDocs("عدالت اجتماعی و استقلال");return reply({ok:emamDocs.length>0,assistant:"emam",source_domain:"emam.com",live_pages:emamDocs.length,cache_ttl_seconds:300,status:emamDocs.length?"ready":"no-live-pages"},emamDocs.length?200:503);}catch(e){return reply({ok:false,assistant:"emam",source_domain:"emam.com",error:"دسترسی به آرشیو رسمی ممکن نشد."},503);}}
 if(u.pathname==="/health"&&request.method==="GET"){try{var ds=await getDocs();return reply({ok:true,service:"rahbar-ai-api",status:"chat-ready",source_files:new Set(ds.map(function(x){return x.title;})).size,source_chunks:ds.length,retrieval:"hybrid-keyword-synonym-fuzzy",evidence_validation:true,model:MODEL});}catch(e){return reply({ok:false,service:"rahbar-ai-api",status:"sources-unavailable",detail:String(e).slice(0,180)},503);}}
 if(u.pathname==="/api/feedback"&&request.method==="POST")return handleFeedback(request,env);
 if(u.pathname==="/api/debate/respond"&&request.method==="POST")return handleDebate(request,env);
@@ -927,16 +1061,19 @@ var startedAt=Date.now();
 var chatDeadline=AbortSignal.timeout(50000);
 try{
 var isMartyr=b.assistant==="leader-martyr";
+var isEmam=b.assistant==="emam";
 var docs;
-if(isMartyr){docs=await getKhameneiDocs(q,AbortSignal.any([request.signal,chatDeadline]));}else{docs=await getDocs();}
+if(isMartyr){docs=await getKhameneiDocs(q,AbortSignal.any([request.signal,chatDeadline]));}
+else if(isEmam){docs=await getEmamDocs(q,AbortSignal.any([request.signal,chatDeadline]));}
+else{docs=await getDocs();}
 var matches=search(q,docs);
 var feedbackGuidance=isMartyr?"":await getFeedbackGuidance(env);
-if(!matches.length)return reply({answer:isMartyr?"در جست‌وجوی زنده منابع رسمی khamenei.ir صفحه‌ای با ارتباط کافی با این پرسش پیدا نشد. می‌توانید موضوع یا عبارت دقیق‌تری مطرح کنید.":"در منابع بارگذاری‌شده، سندی با ارتباط متنی کافی با این پرسش پیدا نشد. لطفاً پرسش را با واژه‌های دقیق‌تر یا نام موضوع مطرح کنید.",references:[],source:"",model:MODEL,retrieved_chunks:0,evidence_validated:false,question_type:qtype(q),follow_up_questions:[],assistant:isMartyr?"leader-martyr":"leader-current"});
+if(!matches.length)return reply({answer:isMartyr?"در جست‌وجوی زنده منابع رسمی khamenei.ir صفحه‌ای با ارتباط کافی با این پرسش پیدا نشد. می‌توانید موضوع یا عبارت دقیق‌تری مطرح کنید.":isEmam?"در صفحات قابل بازیابی از آرشیو رسمی emam.com شاهد متنی کافی برای این پرسش پیدا نشد. عبارت یا موضوع دقیق‌تری را امتحان کنید.":"در منابع بارگذاری‌شده، سندی با ارتباط متنی کافی با این پرسش پیدا نشد. لطفاً پرسش را با واژه‌های دقیق‌تر یا نام موضوع مطرح کنید.",references:[],source:"",model:MODEL,retrieved_chunks:0,evidence_validated:false,question_type:qtype(q),follow_up_questions:[],assistant:isMartyr?"leader-martyr":isEmam?"emam":"leader-current"});
 var selected=[],ctxLen=0;
 for(var i=0;i<matches.length;i++){var d=matches[i],block="شناسه: R"+(selected.length+1)+"\nعنوان: "+d.title+"\nنوع: "+d.type+(d.date?"\nتاریخ: "+String(d.date):"")+(d.url?"\nنشانی رسمی: "+d.url:"")+"\nمتن منبع:\n"+d.text.slice(0,6000);if(ctxLen+block.length>32000&&selected.length>=3)continue;selected.push(Object.assign({},d,{id:"R"+(selected.length+1),block:block}));ctxLen+=block.length+20;if(selected.length>=12)break;}
 var hist=historyOf(b.history),context=selected.map(function(x){return x.block;}).join("\n\n----------------\n\n");
 var prompt=["نوع پرسش: "+qtype(q),feedbackGuidance?("راهنمای بهبود بر پایه بازخوردهای اخیر:\n"+feedbackGuidance):"",hist?"گفتگوی قبلی فقط برای فهم ارجاع‌هاست و منبع factual نیست:\n"+hist:"","منابع بازیابی‌شده ممکن است شامل سند نامرتبط باشند. فقط شواهد واقعاً پشتیبان را انتخاب کن.",context,"پرسش فعلی:\n"+q,"خروجی فقط JSON و دقیقاً با این ساختار باشد: {\"answer\":\"متن پاسخ\",\"insufficient_evidence\":false,\"evidence\":[{\"source_id\":\"R1\",\"quote\":\"نقل‌قول دقیق منبع\"}],\"follow_up_questions\":[]}. answer پاسخ کامل باشد. evidence فقط شناسه‌های معتبر R و نقل‌قول مستقیم و دقیق از متن همان منبع داشته باشد. شناسه یا نقل‌قول ساختگی نساز."].filter(Boolean).join("\n\n");
-var systemPrompt=isMartyr?RULES+"\n"+MARTYR_RULES:RULES;
+var systemPrompt=(isMartyr||isEmam)?RULES+"\n"+(isMartyr?MARTYR_RULES:"برای ادعاهای factual فقط از صفحات رسمی بازیابی‌شده از دامنه emam.com استفاده کن. این آرشیو ممکن است هم اسناد اولیه مانند متن صحیفه، سخنرانی، پیام و نامه و هم مطالب تحلیلی یا معرفی آثار داشته باشد. مطالب تحلیلی یا تدوینی را هرگز به امام خمینی نسبت نده؛ فقط سندی را شاهد مستقیم دیدگاه امام بدان که متن و عنوان آن به‌روشنی از بیانات، پیام، نامه یا نوشته خود ایشان حکایت کند. اگر نوع صفحه روشن نیست، انتساب مستقیم نده و محدودیت را توضیح بده."):RULES;
 var geminiUrl="https://generativelanguage.googleapis.com/v1beta/models/"+MODEL+":generateContent";
 var geminiPayload=JSON.stringify({systemInstruction:{parts:[{text:systemPrompt}]},contents:[{role:"user",parts:[{text:prompt}]}],generationConfig:{temperature:0.1,maxOutputTokens:2200,responseMimeType:"application/json",responseSchema:{type:"OBJECT",properties:{answer:{type:"STRING"},insufficient_evidence:{type:"BOOLEAN"},evidence:{type:"ARRAY",items:{type:"OBJECT",properties:{source_id:{type:"STRING"},quote:{type:"STRING"}},required:["source_id","quote"]}},follow_up_questions:{type:"ARRAY",items:{type:"STRING"}}},required:["answer","insufficient_evidence","evidence","follow_up_questions"]}}});
 var geminiHeaders={"x-goog-api-key":env.GEMINI_API_KEY,"Content-Type":"application/json"};
