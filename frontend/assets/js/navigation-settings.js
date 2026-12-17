@@ -16,9 +16,10 @@
     return p.endsWith('/index.html') ? p.slice(0,-10) : (p.endsWith('/') ? p : p.slice(0,p.lastIndexOf('/')+1));
   })();
   const clean = value => {
-    let p = String(value || '/').replace(/^.*?(?=\/Setting|\/Rahbar|\/Emam|\/Debate|\/Discussion|\/Nahj|\/$)/,'');
+    let p = String(value || '/');
+    if (p.startsWith(base)) p = p.slice(base.length - 1);
     if (!p || p === '/index.html') return '/';
-    p = p.replace(/\/+$/,'') || '/';
+    p = p.split('?')[0].replace(/\\/+$/,'') || '/';
     return routes.includes(p) ? p : '/';
   };
   function urlFor(route){ return base + (route === '/' ? '' : route.slice(1)); }
