@@ -39,7 +39,7 @@
   function showHome() {
     hideMainViews();
     settingsView.hidden=true;
-    if ($('brand-home')) $('brand-home').click();
+    if ($('home-view')) $('home-view').hidden=false;
     if ($('composer-dock')) $('composer-dock').hidden=false;
     if (nav) nav.hidden=false;
     shell.dataset.view='home';
@@ -131,6 +131,7 @@
   const web=window.Eitaa?.WebApp;
   if(web?.BackButton?.onClick) web.BackButton.onClick(back);
   $('settings-trigger')?.addEventListener('click',()=>navigate('/Setting'));
+  $('brand-home')?.addEventListener('click',event=>{event.preventDefault();navigate('/',true);});
   $('settings-back')?.addEventListener('click',back);
   $('voice-keyboard-btn')?.addEventListener('click',()=>{
     const input=$('question-input');
