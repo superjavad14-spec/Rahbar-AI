@@ -38,6 +38,7 @@
   }
   function showHome() {
     hideMainViews();
+    if(main) main.hidden=false;
     settingsView.hidden=true;
     if ($('home-view')) $('home-view').hidden=false;
     if ($('composer-dock')) $('composer-dock').hidden=false;
@@ -47,6 +48,7 @@
   }
   function showAssistant(id) {
     hideMainViews();
+    if(main) main.hidden=false;
     if ($('composer-dock')) $('composer-dock').hidden=false;
     if (nav) nav.hidden=true;
     const button = id==='leader-martyr' ? $('enter-martyr-assistant') : id==='emam' ? $('enter-emam-assistant') : $('enter-leader-assistant');
@@ -55,6 +57,7 @@
   }
   function renderSettings(route) {
     hideMainViews();
+    if(main) main.hidden=true;
     settingsView.hidden=false;
     if (nav) nav.hidden=true;
     if ($('composer-dock')) $('composer-dock').hidden=true;
@@ -103,6 +106,7 @@
     else if(route.startsWith('/Setting')) renderSettings(route);
     else if(route==='/Debate'||route==='/Discussion') {
       hideMainViews();
+      if(main) main.hidden=false;
       if (nav) nav.hidden=true;
       if ($('composer-dock')) $('composer-dock').hidden=true;
       shell.dataset.mainTab='debate';
