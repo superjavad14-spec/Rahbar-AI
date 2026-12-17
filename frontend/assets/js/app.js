@@ -794,7 +794,12 @@ function safeReferenceUrl(value, officialOnly) {
   try {
     const url = new URL(value.trim(), window.location.href);
     if (url.protocol !== 'http:' && url.protocol !== 'https:') return '';
-    if (officialOnly && !(url.hostname === 'khamenei.ir' || url.hostname.endsWith('.khamenei.ir') || (state.activeAssistant === 'emam' && (url.hostname === 'emam.com' || url.hostname.endsWith('.emam.com'))))) return '';
+    if (officialOnly) {
+      const allowed = state.activeAssistant === 'emam'
+        ? (url.hostname === 'emam.com' || url.hostname.endsWith('.emam.com'))
+        : (url.hostname === 'khamenei.ir' || url.hostname.endsWith('.khamenei.ir'));
+      if (!allowed) return '';
+    }
     return url.href;
   } catch (e) {
     return '';
