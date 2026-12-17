@@ -12,7 +12,7 @@
     robot:{name:'ربات',bias:99,logic:100,source:100,argument:100,tone:'formal'}
   };
   const presetLabels={satli:'سطلی',young:'جوان',taxi:'راننده تاکسی',analyst:'تحلیلگر',expert:'کارشناس',robot:'ربات',custom:'سفارشی'};
-  const state={mode:'interactive',agents:[],transcript:[],busy:false,stopped:false,controller:null,topic:'',maxRounds:4,rounds:0};
+  const state={mode:'interactive',agents:[],transcript:[],busy:false,stopped:false,controller:null,topic:'',maxRounds:4,rounds:0,resumeRound:1,resumeAgentIndex:0};
   const shell=$('app-shell'),nav=$('main-tabbar'),setup=$('debate-setup'),live=$('debate-live');
   const configs=$('debate-agent-configs'),transcript=$('debate-transcript'),status=$('debate-status');
   const replyBox=$('debate-user-reply'),replyInput=$('debate-user-input'),reportBox=$('debate-report');
@@ -74,6 +74,7 @@
     const key=e.target.dataset.key;
     if(['bias','logic','source','argument'].includes(key)){
       const out=card.querySelector('[data-value="'+key+'"]');if(out)out.textContent=e.target.value;
+      const preset=card.querySelector('[data-key="preset"]');if(preset)preset.value='custom';
       collectAgents();
     }
   });
@@ -86,7 +87,10 @@
       if(preset)state.agents[i]={...state.agents[i],...preset,preset:e.target.value};
       else state.agents[i].preset='custom';
       renderAgentConfigs();
-    } else collectAgents();
+    } else {
+      if(key==='tone'){const preset=card.querySelector('[data-key="preset"]');if(preset)preset.value='custom';}
+      collectAgents();
+    }
   });
   countSelect.addEventListener('change',()=>{collectAgents();renderAgentConfigs();});
   function addTurn(kind,name,text){
@@ -121,7 +125,7 @@
     collectAgents();
     if(state.mode==='interactive' && state.agents[0]) state.agents[0].stance=$('debate-user-position').value;
     state.topic=topic;state.maxRounds=Number($('debate-max-rounds').value||4);
-    state.rounds=0;state.transcript=[];state.stopped=false;
+    state.rounds=0;state.transcript=[];state.stopped=false;state.resumeRound=1;state.resumeAgentIndex=0;
     transcript.innerHTML='';reportBox.hidden=true;reportBox.innerHTML='';
     setup.hidden=true;live.hidden=false;replyBox.hidden=state.mode!=='interactive';
     $('debate-live-title').textContent=state.mode==='auto'?'مباحثه ربات‌ها':'مناظره با ربات';
@@ -135,21 +139,25 @@
     const ctrl=new AbortController();state.controller=ctrl;setBusy(true);
     let shouldStop=false;
     try{
-      for(let round=state.rounds+1;round<=state.maxRounds&&!shouldStop;round++){
+      for(let round=resume?state.resumeRound:1;round<=state.maxRounds&&!shouldStop;round++){
         state.rounds=round;
-        for(let i=0;i<agents.length;i++){
-          if(ctrl.signal.aborted){state.stopped=true;break;}
+        const firstAgent=resume&&round===state.resumeRound?state.resumeAgentIndex:0;
+        for(let i=firstAgent;i<agents.length;i++){
+          if(ctrl.signal.aborted){state.stopped=true;state.resumeRound=round;state.resumeAgentIndex=i;break;}
           updateStatus('دور '+round+' از '+state.maxRounds+' · '+agents[i].name);
+          state.resumeRound=round;state.resumeAgentIndex=i;
           const data=await callDebate({task:'respond',mode:'auto',topic:state.topic,participant:agents[i],round,transcript:historyText()},ctrl.signal);
           addTurn('agent',agents[i].name,data.text);
+          state.resumeRound=round;state.resumeAgentIndex=i+1;
           if(data.continue===false){shouldStop=true;break;}
         }
         if(ctrl.signal.aborted)break;
+        if(!shouldStop){state.resumeRound=round+1;state.resumeAgentIndex=0;}
       }
     }catch(e){if(!ctrl.signal.aborted)addTurn('agent','خطای سرویس',e.message);}
     finally{
       state.controller=null;setBusy(false);
-      if(state.stopped){updateStatus('بحث متوقف شد؛ می‌توانید آن را ادامه دهید یا گزارش بگیرید.');$('debate-continue').hidden=false;}
+      if(state.stopped){updateStatus('بحث متوقف شد؛ می‌توانید آن را از همان نوبت ادامه دهید یا گزارش بگیرید.');$('debate-continue').hidden=false;}
       else {updateStatus(shouldStop?'بحث به نقطه جمع‌بندی رسید.':'اجرای مباحثه پایان یافت.');await makeReport();}
     }
   }
@@ -188,7 +196,7 @@
   $('debate-stop').addEventListener('click',()=>{if(state.controller){state.stopped=true;state.controller.abort();}});
   $('debate-continue').addEventListener('click',()=>{if(state.mode==='auto'&&!state.busy)runDiscussion(true);});
   $('debate-finish').addEventListener('click',async()=>{if(!state.busy)await makeReport();});
-  $('debate-reset').addEventListener('click',()=>{if(state.busy){toast('ابتدا اجرا را متوقف کنید.');return;}live.hidden=true;setup.hidden=false;state.transcript=[];state.rounds=0;state.stopped=false;reportBox.hidden=true;});
+  $('debate-reset').addEventListener('click',()=>{if(state.busy){toast('ابتدا اجرا را متوقف کنید.');return;}live.hidden=true;setup.hidden=false;state.transcript=[];state.rounds=0;state.stopped=false;state.resumeRound=1;state.resumeAgentIndex=0;reportBox.hidden=true;});
   $('debate-user-reply').addEventListener('submit',e=>{e.preventDefault();runDebateTurn(replyInput.value);});
   $('debate-back-setup').addEventListener('click',()=>{if(state.busy)return;live.hidden=true;setup.hidden=false;});
   setMode('interactive');
