@@ -33,6 +33,6 @@ jobs:
       - name: Check Worker JavaScript syntax
         run: node --check cloudflare/rahbar-ai-api/worker.js
       - name: Check frontend JavaScript syntax
-        run: node --check frontend/assets/js/app.js && node --check frontend/assets/js/debate.js
+        run: node --check frontend/assets/js/app.js && node --check frontend/assets/js/debate.js && node --check frontend/assets/js/navigation-settings.js
       - name: Run Worker source regression tests
         run: node --test tests/*.test.mjs
