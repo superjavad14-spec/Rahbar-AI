@@ -41,7 +41,7 @@
       <h3>${state.mode==='interactive'?'ربات مناظره':'ربات '+(i+1)}</h3>
       <div class="debate-field"><label>شخصیت آماده</label><select class="debate-select" data-key="preset">${Object.entries(presetLabels).map(([k,v])=>`<option value="${k}" ${a.preset===k?'selected':''}>${v}</option>`).join('')}</select></div>
       <div class="debate-field"><label>نام نمایشی</label><input class="debate-input" data-key="name" maxlength="32" value="${esc(a.name)}"></div>
-      <div class="debate-field"><label>موضع</label><select class="debate-select" data-key="stance">${stanceOptions.map(([v,t])=>`<option value="${v}" ${a.stance===v?'selected':''}>${t}</option>`).join('')}</select></div>
+      ${state.mode==='auto'?'<div class="debate-field"><label>موضع</label><select class="debate-select" data-key="stance">'+stanceOptions.map(([v,t])=>'<option value="'+v+'" '+(a.stance===v?'selected':'')+'>'+t+'</option>').join('')+'</select></div>':''}
       <div class="debate-grid debate-metrics">
         <div class="debate-field"><label>تعصب <b data-value="bias">${a.bias}</b>/۱۰۰</label><input type="range" min="0" max="100" data-key="bias" value="${a.bias}"></div>
         <div class="debate-field"><label>منطق <b data-value="logic">${a.logic}</b>/۱۰۰</label><input type="range" min="0" max="100" data-key="logic" value="${a.logic}"></div>
@@ -119,6 +119,7 @@
     const topic=$('debate-topic').value.trim();
     if(!topic){$('debate-topic').focus();toast('ابتدا موضوع مناظره را بنویسید.');return false;}
     collectAgents();
+    if(state.mode==='interactive' && state.agents[0]) state.agents[0].stance=$('debate-user-position').value;
     state.topic=topic;state.maxRounds=Number($('debate-max-rounds').value||4);
     state.rounds=0;state.transcript=[];state.stopped=false;
     transcript.innerHTML='';reportBox.hidden=true;reportBox.innerHTML='';
@@ -155,6 +156,7 @@
   async function runDebateTurn(userText){
     if(!userText.trim()||state.busy)return;
     collectAgents();
+    if(state.agents[0]) state.agents[0].stance=$('debate-user-position').value;
     if(state.rounds>=state.maxRounds){toast('به سقف نوبت‌ها رسیدید؛ گزارش را دریافت کنید.');return;}
     const previous=historyText();addTurn('user','شما',userText.trim());replyInput.value='';state.rounds++;
     const ctrl=new AbortController();state.controller=ctrl;setBusy(true);
