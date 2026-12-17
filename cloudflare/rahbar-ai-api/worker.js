@@ -697,8 +697,10 @@ async function getEmamDocs(question, parentSignal) {
     }
   }));
   const docs = pages.filter(Boolean);
-  if (emamSearchCache.size >= MARTYR_CACHE_MAX) emamSearchCache.delete(emamSearchCache.keys().next().value);
-  emamSearchCache.set(key, {at:Date.now(), docs});
+  if (docs.length) {
+    if (emamSearchCache.size >= MARTYR_CACHE_MAX) emamSearchCache.delete(emamSearchCache.keys().next().value);
+    emamSearchCache.set(key, {at:Date.now(), docs});
+  }
   return docs;
 }
 async function getDocs(){if(cache&&Date.now()-cacheAt<300000)return cache;var stale=cache;try{var r=await fetch(SOURCE_URL,{signal:AbortSignal.timeout(8000),cf:{cacheTtl:300,cacheEverything:true}});if(!r.ok)throw Error("منابع بارگذاری نشدند: "+r.status);var j=await r.json();if(!Array.isArray(j.sources))throw Error("ساختار منابع نامعتبر است");var fresh=j.sources.filter(function(x){return x&&x.text;}).map(function(x){return{title:String(x.title||"سند بدون عنوان"),type:String(x.type||"سند"),text:String(x.text),date:dateOf(String(x.title||"")+" "+String(x.text||""))};});if(!fresh.length)throw Error("فهرست منابع خالی است");cache=fresh;cacheAt=Date.now();return cache;}catch(e){if(stale&&stale.length){console.error("source_fetch_failed_using_stale_cache",String(e).slice(0,160));return stale;}throw e;}}
