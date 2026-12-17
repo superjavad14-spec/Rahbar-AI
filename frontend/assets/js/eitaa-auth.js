@@ -97,17 +97,12 @@
   }
 
   function openDialog() {
-    if (typeof dialog.showModal === 'function') {
-      if (!dialog.open) dialog.showModal();
-    } else {
-      dialog.setAttribute('open', '');
-    }
+    if (window.DaneshPajouhNavigation) window.DaneshPajouhNavigation.navigate('/Setting/Account');
     if (currentUser) setStatus(profileStatus, 'حساب شما فعال است.', 'success');
   }
 
   function closeDialog() {
-    if (typeof dialog.close === 'function' && dialog.open) dialog.close();
-    else dialog.removeAttribute('open');
+    if (window.DaneshPajouhNavigation) window.DaneshPajouhNavigation.navigate('/Setting');
   }
 
   async function apiRequest(path, body, token) {
@@ -211,9 +206,6 @@
 
   trigger.addEventListener('click', openDialog);
   $('account-close').addEventListener('click', closeDialog);
-  dialog.addEventListener('click', function (event) {
-    if (event.target === dialog) closeDialog();
-  });
   primaryButton.addEventListener('click', loginPrimary);
   contactButton.addEventListener('click', loginWithContact);
   $('account-logout').addEventListener('click', async function () {
