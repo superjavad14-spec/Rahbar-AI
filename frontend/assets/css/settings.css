@@ -39,3 +39,11 @@ body:has(#app-shell[data-view="settings"]) .main-tabbar{display:none!important;}
 .account-page .account-panel-head{align-items:center;}
 .account-page .account-close{transform:rotate(180deg);}
 @media(max-width:520px){.account-page .account-panel{padding:18px 16px;}}
+
+/* Smooth route changes and richer micro-interactions. */
+.route-enter{animation:dp-route-enter .42s cubic-bezier(.2,.75,.25,1) both;}
+@keyframes dp-route-enter{from{opacity:0;transform:translateY(12px) scale(.992);filter:blur(3px)}to{opacity:1;transform:none;filter:blur(0)}}
+.settings-item{transition:transform .24s var(--ease),border-color .24s ease,background-color .24s ease,box-shadow .24s ease;}
+.settings-item:active{transform:scale(.985)}
+.account-page .account-panel{animation:dp-route-enter .42s cubic-bezier(.2,.75,.25,1) both;}
+@media(prefers-reduced-motion:reduce){.route-enter,.account-page .account-panel{animation:none!important}.settings-item{transition:none!important}}
