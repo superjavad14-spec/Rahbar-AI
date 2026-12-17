@@ -7,9 +7,10 @@ const source = await readFile(new URL("../cloudflare/rahbar-ai-api/worker.js", i
 test("leader-martyr system prompt combines already-built strings without calling join on a string", () => {
   const match = source.match(/var systemPrompt=([^;]+);/);
   assert.ok(match, "system prompt construction must exist");
-  const buildPrompt = new Function("isMartyr", "RULES", "MARTYR_RULES", "return " + match[1] + ";");
-  assert.equal(buildPrompt(false, "base rules", "martyr rules"), "base rules");
-  assert.equal(buildPrompt(true, "base rules", "martyr rules"), "base rules\nmartyr rules");
+  const buildPrompt = new Function("isMartyr", "isEmam", "RULES", "MARTYR_RULES", "return " + match[1] + ";");
+  assert.equal(buildPrompt(false, false, "base rules", "martyr rules"), "base rules");
+  assert.equal(buildPrompt(true, false, "base rules", "martyr rules"), "base rules\nmartyr rules");
+  assert.equal(buildPrompt(false, true, "base rules", "martyr rules"), "base rules\nبرای ادعاهای factual فقط از صفحات رسمی بازیابی‌شده از دامنه emam.com استفاده کن.");
 });
 
 const pageStart = source.indexOf("async function fetchOfficialKhameneiPage(");
