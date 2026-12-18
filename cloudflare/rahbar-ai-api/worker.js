@@ -1159,6 +1159,109 @@ async function handleDebate(request, env) {
   return reply({text,continue:task==="report"?false:parsed.continue!==false,model:activeModel});
 }
 
+
+/* Admin-only Nahj source import. The service-role key remains server-side. */
+async function nahjAdminGuard(request, env) {
+  if (!env.EITAA_BOT_TOKEN || !env.SUPABASE_SERVICE_ROLE_KEY) return { response: reply({error:"سرویس واردسازی پیکربندی نشده است."},503) };
+  const match = (request.headers.get("Authorization") || "").match(/^Bearer\\s+([A-Za-z0-9._-]+)$/i);
+  if (!match) return { response: reply({error:"ابتدا با حساب ایتا وارد شوید."},401) };
+  try {
+    const session = await authReadSession(match[1], env.EITAA_BOT_TOKEN);
+    if (!session || !await authSessionIsActive(match[1], session, env)) return { response: reply({error:"نشست معتبر نیست؛ دوباره وارد شوید."},401) };
+    const q = new URLSearchParams({select:"id,role,is_active",id:"eq."+session.sub,limit:"1"});
+    const r = await fetch(SUPABASE_URL + "/rest/v1/app_users?" + q.toString(), {headers:authHeaders(env),signal:AbortSignal.timeout(8000),cf:{cacheTtl:0}});
+    if (!r.ok) throw Error("nahj_admin_lookup_" + r.status);
+    const rows = await r.json();
+    if (!rows.length || rows[0].is_active === false) return { response: reply({error:"حساب فعال پیدا نشد."},403) };
+    if (rows[0].role !== "admin") return { response: reply({error:"این حساب مجوز مدیر برای واردسازی منابع ندارد."},403) };
+    return { user: rows[0] };
+  } catch (e) {
+    console.error("nahj_admin_auth_failure", String(e).slice(0,140));
+    return { response: reply({error:"اعتبارسنجی دسترسی مدیر انجام نشد."},503) };
+  }
+}
+async function nahjImportedCount(env) {
+  const r = await fetch(SUPABASE_URL + "/rest/v1/nahj_source_chunks?select=id&limit=1", {
+    headers:authHeaders(env,{Prefer:"count=exact"}), signal:AbortSignal.timeout(10000), cf:{cacheTtl:0}
+  });
+  if (!r.ok) throw Error("nahj_count_http_" + r.status);
+  const range = r.headers.get("content-range") || "";
+  const count = Number((range.split("/")[1] || "0").replace("*","0"));
+  return Number.isFinite(count) ? count : 0;
+}
+async function handleNahjImport(request, env) {
+  const guard = await nahjAdminGuard(request, env);
+  if (guard.response) return guard.response;
+  if (request.method === "GET") {
+    try {
+      const count = await nahjImportedCount(env);
+      return reply({ok:true,assistant:"nahj",source_chunks:count,expected_chunks:7033,ready:count>=7000});
+    } catch (e) {
+      return reply({error:"خواندن وضعیت منابع از پایگاه داده ناموفق بود."},503);
+    }
+  }
+  if (request.method !== "POST") return reply({error:"Method not allowed"},405);
+  if (!/^application\\/gzip(?:\\s*;|$)/i.test(request.headers.get("Content-Type") || "")) return reply({error:"فقط فایل nahj_sources.json.gz پذیرفته می‌شود."},415);
+  const declared = Number(request.headers.get("Content-Length") || 0);
+  if (declared > 9500000) return reply({error:"حجم فایل فشرده بیش از حد مجاز است."},413);
+  let compressed, bundle;
+  try {
+    compressed = await request.arrayBuffer();
+    if (compressed.byteLength < 100 || compressed.byteLength > 9500000) return reply({error:"اندازه فایل فشرده معتبر نیست."},413);
+    const stream = new Blob([compressed]).stream().pipeThrough(new DecompressionStream("gzip"));
+    bundle = JSON.parse(await new Response(stream).text());
+  } catch (e) {
+    return reply({error:"فایل gzip خراب است یا ساختار JSON معتبر ندارد."},400);
+  }
+  if (!bundle || bundle.assistant !== "nahj" || !Array.isArray(bundle.sources) || bundle.record_count !== 7033 || bundle.sources.length !== 7033) {
+    return reply({error:"بسته منابع با نسخه معتبر ۷۰۳۳ رکوردی مطابقت ندارد."},422);
+  }
+  const seen = new Set();
+  const rows = [];
+  for (const item of bundle.sources) {
+    if (!item || typeof item.id !== "string" || !/^[a-z0-9:_-]{1,160}$/i.test(item.id) ||
+        typeof item.text !== "string" || !item.text.trim() ||
+        !["primary","support"].includes(item.source_role) ||
+        typeof item.kind !== "string" || typeof item.source_label !== "string" ||
+        seen.has(item.id)) return reply({error:"ساختار یکی از رکوردهای بسته معتبر نیست."},422);
+    seen.add(item.id);
+    rows.push({
+      id:item.id, reference:typeof item.reference==="string"?item.reference:null,
+      kind:item.kind, source_role:item.source_role, source_label:item.source_label,
+      section_title:typeof item.section_title==="string"?item.section_title:null,
+      content:item.text, pages:Array.isArray(item.pages)?item.pages:[],
+      reference_id:typeof item.reference_id==="string"?item.reference_id:null,
+      text_hash:typeof item.text_hash==="string"?item.text_hash:null,
+      metadata:{bundle_version:bundle.version||1,assistant:"nahj"}
+    });
+  }
+  const batchSize = 100, concurrency = 4;
+  for (let wave=0; wave<rows.length; wave+=batchSize*concurrency) {
+    const jobs=[];
+    for (let offset=wave; offset<Math.min(rows.length,wave+batchSize*concurrency); offset+=batchSize) {
+      const batch=rows.slice(offset,offset+batchSize);
+      const q=new URLSearchParams({on_conflict:"id"});
+      jobs.push(fetch(SUPABASE_URL+"/rest/v1/nahj_source_chunks?"+q.toString(),{
+        method:"POST",
+        headers:authHeaders(env,{"Content-Type":"application/json",Prefer:"resolution=merge-duplicates,return=minimal"}),
+        body:JSON.stringify(batch),signal:AbortSignal.timeout(25000)
+      }).then(r=>{if(!r.ok)throw Error("nahj_batch_http_"+r.status);return batch.length;}));
+    }
+    try { await Promise.all(jobs); }
+    catch (e) {
+      console.error("nahj_import_batch_failure",String(e).slice(0,160),"wave",wave);
+      return reply({error:"واردسازی در یکی از بسته‌ها متوقف شد؛ اجرای دوباره امن است و رکورد تکراری نمی‌سازد.",completed_batches_before_failure:wave/batchSize},502);
+    }
+  }
+  try {
+    const count=await nahjImportedCount(env);
+    return reply({ok:count>=7000,assistant:"nahj",imported_in_bundle:rows.length,source_chunks:count,expected_chunks:7033,ready:count>=7000},count>=7000?200:503);
+  } catch (e) {
+    return reply({error:"درج انجام شد، اما تأیید شمار رکوردها ناموفق بود؛ وضعیت را دوباره بررسی کنید."},503);
+  }
+}
+/* End admin-only Nahj source import */
+
 export default {async fetch(request,env){
 if(request.method==="OPTIONS")return new Response(null,{status:204,headers:CORS});
 var u=new URL(request.url);
@@ -1166,6 +1269,7 @@ if(u.pathname==="/api/auth/eitaa"&&request.method==="POST")return handleEitaaAut
 if(u.pathname==="/api/auth/contact"&&request.method==="POST")return handleEitaaAuth(request,env,"contact");
 if(u.pathname==="/api/auth/me"&&request.method==="GET")return handleEitaaMe(request,env);
 if(u.pathname==="/api/auth/logout"&&request.method==="POST")return handleEitaaLogout(request,env);
+if(u.pathname==="/api/admin/nahj-import"&&(request.method==="GET"||request.method==="POST"))return handleNahjImport(request,env);
 
 if(u.pathname==="/health/leader-martyr"&&request.method==="GET"){try{var liveDocs=await getKhameneiDocs("عدالت اجتماعی و آزادی");return reply({ok:liveDocs.length>0,assistant:"leader-martyr",source_domain:"khamenei.ir",live_pages:liveDocs.length,cache_ttl_seconds:300,search_mode:"official-multi-query-primary-documents",status:liveDocs.length?"ready":"no-live-pages"},liveDocs.length?200:503);}catch(e){return reply({ok:false,assistant:"leader-martyr",source_domain:"khamenei.ir",error:"دسترسی به آرشیو رسمی ممکن نشد."},503);}}
 if(u.pathname==="/health/emam"&&request.method==="GET"){try{var emamDocs=await getEmamDocs("عدالت اجتماعی و استقلال");return reply({ok:emamDocs.length>0,assistant:"emam",source_domain:"emam.com",live_pages:emamDocs.length,cache_ttl_seconds:300,status:emamDocs.length?"ready":"no-live-pages"},emamDocs.length?200:503);}catch(e){return reply({ok:false,assistant:"emam",source_domain:"emam.com",error:"دسترسی به آرشیو رسمی ممکن نشد."},503);}}
