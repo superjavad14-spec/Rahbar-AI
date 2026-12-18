@@ -23,7 +23,7 @@ main{width:min(100%,620px);background:var(--panel);border:1px solid var(--line);
 <label for="bundle">بستهٔ یکپارچه‌سازی نهج‌البلاغه (.zip)</label>
 <input id="bundle" type="file" accept=".zip,application/zip" disabled>
 <button id="upload" type="button" disabled>بررسی و انتقال ۷٬۰۳۳ رکورد</button>
-<p class="small">فایل باید شامل nahj_sources.json.gz باشد. اجرای دوباره امن است و رکورد تکراری ایجاد نمی‌کند.</p>
+<p class="small">فایل باید شامل nahj_sources.json.gz باشد. انتقال دسته‌ای، نمایش پیشرفت و ادامه از آخرین دستهٔ تأییدشده پشتیبانی می‌شود.</p>
 </section>
 <a class="back" href="./index.html">بازگشت به دانش‌پژوه</a>
 </main>
@@ -37,7 +37,7 @@ let token='';
 function show(message,kind){status.textContent=message;status.className='status'+(kind?' '+kind:'');}
 function sessionToken(){try{const x=JSON.parse(localStorage.getItem(KEY)||'null');return x&&typeof x.token==='string'?x.token:'';}catch(e){return '';}}
 async function api(path,options){const response=await fetch(API+path,Object.assign({cache:'no-store',credentials:'omit',headers:{Authorization:'Bearer '+token}},options||{}));const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||('خطای سرور '+response.status));return data;}
-async function unzipGzip(file){
+async function unzipBundle(file){
  const bytes=await file.arrayBuffer(),view=new DataView(bytes),u8=new Uint8Array(bytes);
  let eocd=-1;for(let i=u8.length-22;i>=Math.max(0,u8.length-65558);i--){if(view.getUint32(i,true)===0x06054b50){eocd=i;break;}}
  if(eocd<0)throw new Error('ساختار ZIP معتبر نیست.');
@@ -53,7 +53,9 @@ async function unzipGzip(file){
    if(method===0)payload=compressed;
    else if(method===8){if(typeof DecompressionStream==='undefined')throw new Error('مرورگر از استخراج امن ZIP پشتیبانی نمی‌کند.');payload=new Uint8Array(await new Response(new Blob([compressed]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());}
    else throw new Error('روش فشرده‌سازی فایل داده پشتیبانی نمی‌شود.');
-   return new Blob([payload],{type:'application/gzip'});
+   if(payload.byteLength<100||payload.byteLength>100000000)throw new Error('اندازه فایل داده خارج از محدوده معتبر است.');
+   const jsonBytes=await new Response(new Blob([payload]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+   return {bundle:JSON.parse(new TextDecoder().decode(jsonBytes)),fingerprint:await crypto.subtle.digest('SHA-256',bytes)};
   }
   offset+=46+nameLen+extraLen+commentLen;
  }
@@ -62,18 +64,44 @@ async function unzipGzip(file){
 async function initialize(){
  token=sessionToken();if(!token){show('ابتدا در صفحهٔ اصلی دانش‌پژوه با حساب ایتا وارد شوید و سپس این صفحه را دوباره باز کنید.','error');return;}
  try{const state=await api('/api/admin/nahj-import');show('دسترسی مدیر تأیید شد. رکوردهای فعلی: '+state.source_chunks+' از ۷٬۰۳۳.','ok');fileInput.disabled=false;button.disabled=false;}
- catch(e){show(e.message+' اگر حساب فعلی متعلق به مدیر پروژه است، دسترسی مدیر باید جداگانه و با تأیید مالک حساب فعال شود.','error');}
+ catch(e){show(e.message+' اگر حساب فعلی متعلق به مدیر پروژه است، نشست ایتا را تازه کنید.','error');}
 }
 button.addEventListener('click',async function(){
  if(button.disabled||!fileInput.files||!fileInput.files[0]){show('ابتدا فایل ZIP را انتخاب کنید.','error');return;}
  button.disabled=true;fileInput.disabled=true;
  try{
-  show('در حال استخراج فایل داده از بستهٔ ZIP…');
-  const gzip=await unzipGzip(fileInput.files[0]);
-  if(gzip.size<100||gzip.size>9500000)throw new Error('اندازه فایل داده خارج از محدوده معتبر است.');
-  show('فایل استخراج شد. در حال انتقال امن به سرور و ثبت دسته‌ای رکوردها…');
-  const result=await api('/api/admin/nahj-import',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/gzip'},body:gzip});
-  show('انتقال تأیید شد: '+result.source_chunks+' رکورد در پایگاه داده ثبت شده است.','ok');
+  show('در حال استخراج و اعتبارسنجی فایل داده…');
+  const extracted=await unzipBundle(fileInput.files[0]),bundle=extracted.bundle;
+  if(!bundle||bundle.assistant!=='nahj'||!Array.isArray(bundle.sources)||bundle.record_count!==7033||bundle.sources.length!==7033)throw new Error('ساختار بسته با نسخه معتبر ۷٬۰۳۳ رکوردی مطابقت ندارد.');
+  const fingerprint=Array.from(new Uint8Array(extracted.fingerprint)).map(x=>x.toString(16).padStart(2,'0')).join('');
+  const checkpointKey='rahbar-nahj-import-v2:'+fingerprint;
+  let checkpoint=null;try{checkpoint=JSON.parse(localStorage.getItem(checkpointKey)||'null');}catch(e){}
+  if(!checkpoint||typeof checkpoint.upload_id!=='string'||!Number.isSafeInteger(checkpoint.next_offset)||checkpoint.next_offset<0||checkpoint.next_offset>7033){
+   checkpoint={upload_id:crypto.randomUUID(),next_offset:0};localStorage.setItem(checkpointKey,JSON.stringify(checkpoint));
+  }
+  const batchSize=50,total=bundle.sources.length;
+  const batches=Math.ceil(total/batchSize);
+  let done=checkpoint.next_offset;
+  show('آماده‌سازی انتقال دسته‌ای؛ '+done+' رکورد قبلاً تأیید شده است.');
+  for(let offset=done;offset<total;offset+=batchSize){
+   const sources=bundle.sources.slice(offset,Math.min(total,offset+batchSize));
+   const payload={upload_id:checkpoint.upload_id,offset,total,version:bundle.version||1,sources};
+   let result=null,lastError=null;
+   for(let attempt=1;attempt<=3;attempt++){
+    try{result=await api('/api/admin/nahj-import',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(payload)});break;}
+    catch(e){lastError=e;if(attempt<3){show('دسته '+(Math.floor(offset/batchSize)+1)+' از '+batches+' ناموفق بود؛ تلاش مجدد '+(attempt+1)+' از ۳…');await new Promise(r=>setTimeout(r,700*attempt));}}
+   }
+   if(!result)throw new Error('انتقال در رکورد '+(offset+1)+' متوقف شد. '+(lastError?lastError.message:'خطای ناشناخته')+'؛ دوباره همین فایل را انتخاب کنید تا از آخرین دسته تأییدشده ادامه یابد.');
+   if(result.next_offset!==offset+sources.length)throw new Error('پاسخ سرور با شماره دسته ارسالی تطبیق ندارد؛ برای جلوگیری از ثبت ناقص، انتقال متوقف شد.');
+   checkpoint.next_offset=result.next_offset;localStorage.setItem(checkpointKey,JSON.stringify(checkpoint));
+   done=checkpoint.next_offset;
+   show('در حال ثبت منابع: '+done.toLocaleString('fa-IR')+' از ۷٬۰۳۳ رکورد ('+Math.round(done/total*100).toLocaleString('fa-IR')+'٪)');
+  }
+  show('همه دسته‌ها ارسال شدند؛ در حال بررسی تعداد واقعی رکوردهای پایگاه داده…');
+  const state=await api('/api/admin/nahj-import');
+  if(state.source_chunks<7000)throw new Error('ثبت کامل تأیید نشد؛ تعداد ثبت‌شده در سرور '+state.source_chunks+' است. اجرای دوباره همین فایل امن است.');
+  localStorage.removeItem(checkpointKey);
+  show('انتقال و راستی‌آزمایی موفق بود: '+state.source_chunks.toLocaleString('fa-IR')+' رکورد در پایگاه داده ثبت شده است.','ok');
  }catch(e){show(e.message,'error');}
  finally{fileInput.disabled=false;button.disabled=false;}
 });
