@@ -72,12 +72,14 @@ test("Nahj assistant route and source-only citation policy are wired into the Wo
   assert.match(source, /canonical-nahj-only/);
 });
 
-test("Nahj source import is admin-authenticated, idempotent, and validates the bundle", () => {
-  assert.match(source, /api\/admin\/nahj-import/);
+test("Nahj source import accepts authenticated, resumable JSON batches and upserts idempotently", () => {
+  assert.match(source, /api\\/admin\\/nahj-import/);
   assert.match(source, /async function nahjAdminGuard/);
-  assert.match(source, /rows\[0\]\.role !== "admin"/);
-  assert.match(source, /new DecompressionStream\("gzip"\)/);
-  assert.match(source, /bundle\.record_count !== 7033/);
+  assert.match(source, /rows\\[0\\]\\.role !== "admin"/);
+  assert.match(source, /application\\/json/);
+  assert.match(source, /sources\\.length > 100/);
+  assert.match(source, /Number\\.isSafeInteger\\(offset\\)/);
+  assert.match(source, /next_offset:nextOffset/);
   assert.match(source, /on_conflict:"id"/);
-  assert.match(source, /resolution=merge-duplicates,return=minimal/);
+  assert.match(source, /resolution=merge-duplicates,return-minimal/);
 });
