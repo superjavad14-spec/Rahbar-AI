@@ -73,12 +73,12 @@ test("Nahj assistant route and source-only citation policy are wired into the Wo
 });
 
 test("Nahj source import accepts authenticated, resumable JSON batches and upserts idempotently", () => {
-  assert.match(source, /api\\/admin\\/nahj-import/);
+  assert.match(source, /api\/admin\/nahj-import/);
   assert.match(source, /async function nahjAdminGuard/);
-  assert.match(source, /rows\\[0\\]\\.role !== "admin"/);
-  assert.match(source, /application\\/json/);
-  assert.match(source, /sources\\.length > 100/);
-  assert.match(source, /Number\\.isSafeInteger\\(offset\\)/);
+  assert.match(source, /rows\[0\]\.role !== "admin"/);
+  assert.match(source, /application\/json/);
+  assert.match(source, /sources\.length > 100/);
+  assert.match(source, /Number\.isSafeInteger\(offset\)/);
   assert.match(source, /next_offset:nextOffset/);
   assert.match(source, /on_conflict:"id"/);
   assert.match(source, /resolution=merge-duplicates,return-minimal/);
