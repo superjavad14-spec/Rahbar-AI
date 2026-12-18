@@ -1230,29 +1230,35 @@ async function handleNahjImport(request, env) {
     }
   }
   if (request.method !== "POST") return reply({error:"Method not allowed"},405);
-  if (!/^application\/gzip(?:\s*;|$)/i.test(request.headers.get("Content-Type") || "")) return reply({error:"فقط فایل nahj_sources.json.gz پذیرفته می‌شود."},415);
+  const contentType = request.headers.get("Content-Type") || "";
+  if (!/^application\/json(?:\s*;|$)/i.test(contentType)) return reply({error:"درخواست هر دسته باید JSON باشد."},415);
   const declared = Number(request.headers.get("Content-Length") || 0);
-  if (declared > 9500000) return reply({error:"حجم فایل فشرده بیش از حد مجاز است."},413);
-  let compressed, bundle;
+  if (declared > 1500000) return reply({error:"اندازه دسته ارسالی بیش از حد مجاز است."},413);
+  let payload;
   try {
-    compressed = await request.arrayBuffer();
-    if (compressed.byteLength < 100 || compressed.byteLength > 9500000) return reply({error:"اندازه فایل فشرده معتبر نیست."},413);
-    const stream = new Blob([compressed]).stream().pipeThrough(new DecompressionStream("gzip"));
-    bundle = JSON.parse(await new Response(stream).text());
+    const raw = await request.text();
+    if (raw.length > 1500000) return reply({error:"اندازه دسته ارسالی بیش از حد مجاز است."},413);
+    payload = JSON.parse(raw);
   } catch (e) {
-    return reply({error:"فایل gzip خراب است یا ساختار JSON معتبر ندارد."},400);
+    return reply({error:"ساختار JSON دسته ارسالی معتبر نیست."},400);
   }
-  if (!bundle || bundle.assistant !== "nahj" || !Array.isArray(bundle.sources) || bundle.record_count !== 7033 || bundle.sources.length !== 7033) {
-    return reply({error:"بسته منابع با نسخه معتبر ۷۰۳۳ رکوردی مطابقت ندارد."},422);
+  const uploadId = payload && payload.upload_id;
+  const offset = payload && payload.offset;
+  const total = payload && payload.total;
+  const sources = payload && payload.sources;
+  if (!/^[a-f0-9-]{16,64}$/i.test(String(uploadId || "")) ||
+      !Number.isSafeInteger(offset) || offset < 0 ||
+      total !== 7033 || !Array.isArray(sources) || sources.length < 1 ||
+      sources.length > 100 || offset + sources.length > total) {
+    return reply({error:"مشخصات دسته یا شماره رکوردهای آن معتبر نیست."},422);
   }
-  const seen = new Set();
-  const rows = [];
-  for (const item of bundle.sources) {
+  const seen = new Set(), rows = [];
+  for (const item of sources) {
     if (!item || typeof item.id !== "string" || !/^[a-z0-9:_-]{1,160}$/i.test(item.id) ||
         typeof item.text !== "string" || !item.text.trim() ||
         !["primary","support"].includes(item.source_role) ||
         typeof item.kind !== "string" || typeof item.source_label !== "string" ||
-        seen.has(item.id)) return reply({error:"ساختار یکی از رکوردهای بسته معتبر نیست."},422);
+        seen.has(item.id)) return reply({error:"ساختار یکی از رکوردهای این دسته معتبر نیست."},422);
     seen.add(item.id);
     rows.push({
       id:item.id, reference:typeof item.reference==="string"?item.reference:null,
@@ -1261,32 +1267,26 @@ async function handleNahjImport(request, env) {
       content:item.text, pages:Array.isArray(item.pages)?item.pages:[],
       reference_id:typeof item.reference_id==="string"?item.reference_id:null,
       text_hash:typeof item.text_hash==="string"?item.text_hash:null,
-      metadata:{bundle_version:bundle.version||1,assistant:"nahj"}
+      metadata:{bundle_version:payload.version||1,assistant:"nahj",upload_id:uploadId}
     });
   }
-  const batchSize = 100, concurrency = 4;
-  for (let wave=0; wave<rows.length; wave+=batchSize*concurrency) {
-    const jobs=[];
-    for (let offset=wave; offset<Math.min(rows.length,wave+batchSize*concurrency); offset+=batchSize) {
-      const batch=rows.slice(offset,offset+batchSize);
-      const q=new URLSearchParams({on_conflict:"id"});
-      jobs.push(fetch(SUPABASE_URL+"/rest/v1/nahj_source_chunks?"+q.toString(),{
-        method:"POST",
-        headers:authHeaders(env,{"Content-Type":"application/json",Prefer:"resolution=merge-duplicates,return=minimal"}),
-        body:JSON.stringify(batch),signal:AbortSignal.timeout(25000)
-      }).then(r=>{if(!r.ok)throw Error("nahj_batch_http_"+r.status);return batch.length;}));
-    }
-    try { await Promise.all(jobs); }
-    catch (e) {
-      console.error("nahj_import_batch_failure",String(e).slice(0,160),"wave",wave);
-      return reply({error:"واردسازی در یکی از بسته‌ها متوقف شد؛ اجرای دوباره امن است و رکورد تکراری نمی‌سازد.",completed_batches_before_failure:wave/batchSize},502);
-    }
-  }
   try {
-    const count=await nahjImportedCount(env);
-    return reply({ok:count>=7000,assistant:"nahj",imported_in_bundle:rows.length,source_chunks:count,expected_chunks:7033,ready:count>=7000},count>=7000?200:503);
+    const q = new URLSearchParams({on_conflict:"id"});
+    const r = await fetch(SUPABASE_URL+"/rest/v1/nahj_source_chunks?"+q.toString(), {
+      method:"POST",
+      headers:authHeaders(env,{"Content-Type":"application/json",Prefer:"resolution=merge-duplicates,return=minimal"}),
+      body:JSON.stringify(rows), signal:AbortSignal.timeout(25000)
+    });
+    if (!r.ok) {
+      const detail = await r.text().catch(()=> "");
+      console.error("nahj_import_batch_failure",r.status,detail.slice(0,180),"offset",offset);
+      return reply({error:"ثبت این دسته در پایگاه داده ناموفق بود.",offset,provider_status:r.status},502);
+    }
+    const nextOffset = offset + rows.length;
+    return reply({ok:true,upload_id:uploadId,offset,next_offset:nextOffset,total,received:rows.length});
   } catch (e) {
-    return reply({error:"درج انجام شد، اما تأیید شمار رکوردها ناموفق بود؛ وضعیت را دوباره بررسی کنید."},503);
+    console.error("nahj_import_batch_exception",String(e).slice(0,160),"offset",offset);
+    return reply({error:"ارتباط با پایگاه داده هنگام ثبت این دسته قطع شد.",offset},502);
   }
 }
 /* End admin-only Nahj source import */
