@@ -81,5 +81,5 @@ test("Nahj source import accepts authenticated, resumable JSON batches and upser
   assert.ok(source.includes("Number.isSafeInteger(offset)"));
   assert.ok(source.includes("next_offset:nextOffset"));
   assert.ok(source.includes('on_conflict:"id"'));
-  assert.ok(source.includes("resolution=merge-duplicates,return-minimal"));
+  assert.ok(source.includes("resolution=merge-duplicates,return=minimal"));
 });
