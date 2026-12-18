@@ -276,7 +276,8 @@ function buildAssistantMessage(msg) {
 
   const head = el('div', 'msg-head');
   const assistantName = state.activeAssistant === 'leader-martyr' ? 'دستیار خط فکری رهبر شهید' :
-    state.activeAssistant === 'emam' ? 'دستیار خط فکری امام خمینی' : 'دستیار پژوهشی';
+    state.activeAssistant === 'emam' ? 'دستیار خط فکری امام خمینی' :
+    state.activeAssistant === 'nahj' ? 'دستیار نهج‌البلاغه' : 'دستیار پژوهشی';
   head.innerHTML =
     '<span class="msg-avatar" aria-hidden="true">' + ICONS.star.replace('stroke-width="1.7"', 'stroke-width="1.9"') + '</span>' +
     '<span class="msg-name">' + assistantName + '</span>';
@@ -1185,7 +1186,7 @@ function showHomeView() {
 }
 
 function showAssistantView(assistantId) {
-  const nextAssistant = ['leader-martyr','emam'].includes(assistantId) ? assistantId : 'leader-current';
+  const nextAssistant = ['leader-martyr','emam','nahj'].includes(assistantId) ? assistantId : 'leader-current';
   if (state.activeAssistant !== nextAssistant) {
     state.activeAssistant = nextAssistant;
     state.messages = [];
@@ -1196,16 +1197,19 @@ function showAssistantView(assistantId) {
   }
   const isMartyr = state.activeAssistant === 'leader-martyr';
   const isEmam = state.activeAssistant === 'emam';
-  if (dom.startTitle) dom.startTitle.textContent = isMartyr ? 'خط فکری رهبر شهید' : isEmam ? 'خط فکری امام خمینی' : 'خط فکری رهبر انقلاب';
+  const isNahj = state.activeAssistant === 'nahj';
+  if (dom.startTitle) dom.startTitle.textContent = isMartyr ? 'خط فکری رهبر شهید' : isEmam ? 'خط فکری امام خمینی' : isNahj ? 'نهج‌البلاغه' : 'خط فکری رهبر انقلاب';
   if (dom.martyrTag) dom.martyrTag.hidden = !isMartyr;
   if (dom.heroMission) dom.heroMission.textContent = isMartyr
     ? 'دستیار پژوهشی مستقل با جست‌وجوی زنده در آرشیو رسمی khamenei.ir؛ پاسخ‌ها فقط بر پایه صفحات رسمی و قابل بررسی ارائه می‌شوند.'
     : isEmam ? 'دستیار پژوهشی با جست‌وجوی زنده در آرشیو رسمی emam.com؛ پاسخ‌ها بر پایه صفحات بازیابی‌شده و قابل بررسی ارائه می‌شوند.'
+    : isNahj ? 'پژوهش در متن عربی و ترجمه فارسی نهج‌البلاغه با استفاده از شرح‌ها برای فهم بهتر؛ ارجاع پاسخ‌ها فقط به خطبه، نامه یا حکمت متن اصلی است.'
     : 'دستیار پژوهشی فارسی برای گفت‌وگو بر پایه منابع گردآوری‌شده؛ پاسخ‌ها مستند به همان اسناد ارائه می‌شوند.';
   if (dom.readyGrid) {
     const prompts = isMartyr
       ? ['مبانی فکری ایشان درباره عدالت چیست؟','دیدگاه ایشان درباره استقلال کشور چه بود؟','مهم‌ترین محورهای بیانیه گام دوم چیست؟','دیدگاه ایشان درباره علم و پیشرفت چه بود؟','رابطه مردم‌سالاری و اسلام در اندیشه ایشان چیست؟']
       : isEmam ? ['دیدگاه امام خمینی درباره عدالت اجتماعی چیست؟','نظر ایشان درباره استقلال و آزادی چه بود؟','دیدگاه امام درباره حکومت اسلامی چیست؟','امام درباره مستضعفان چه می‌گفتند؟','نقش مردم در اندیشه سیاسی امام چیست؟']
+      : isNahj ? ['امام علی(ع) عدالت را چگونه توصیف می‌کند؟','مهم‌ترین ویژگی‌های کارگزار شایسته در نهج‌البلاغه چیست؟','در نهج‌البلاغه درباره حقوق مردم چه آمده است؟','حکمت‌های نهج‌البلاغه درباره صبر و خشم چه می‌گویند؟','مفهوم حکومت و مسئولیت در نامه ۵۳ چیست؟']
       : ['دیدگاه رهبر درباره وفاق ملی چیست؟','نظر رهبر درباره اقتصاد و تولید چیست؟','آخرین پیام درباره دانش‌آموزان چیست؟','مفهوم عدالت در اندیشه رهبر چیست؟','مهم‌ترین توصیه‌ها به مسئولان چیست؟'];
     Array.from(dom.readyGrid.querySelectorAll('button')).forEach((button, i) => { if (prompts[i]) button.textContent = prompts[i]; });
   }
@@ -1262,6 +1266,7 @@ dom.brandHome && dom.brandHome.addEventListener('click', (event) => {
 dom.enterLeaderAssistant && dom.enterLeaderAssistant.addEventListener('click', () => showAssistantView('leader-current'));
 dom.enterMartyrAssistant && dom.enterMartyrAssistant.addEventListener('click', () => showAssistantView('leader-martyr'));
 $('enter-emam-assistant') && $('enter-emam-assistant').addEventListener('click', () => showAssistantView('emam'));
+$('enter-nahj-assistant') && $('enter-nahj-assistant').addEventListener('click', () => showAssistantView('nahj'));
 
 dom.healthBtn && dom.healthBtn.addEventListener('click', () => checkHealth(true));
 dom.newChatBtn && dom.newChatBtn.addEventListener('click', startNewChat);
@@ -1272,6 +1277,5 @@ dom.newChatBtn && dom.newChatBtn.addEventListener('click', startNewChat);
 attachComposer('start');
 autoGrowInput();
 checkHealth(false);
-if (new URLSearchParams(window.location.search).get('assistant') === 'leader-martyr') {
-  showAssistantView('leader-martyr');
-}
+const initialAssistant = new URLSearchParams(window.location.search).get('assistant');
+if (['leader-martyr','nahj'].includes(initialAssistant)) showAssistantView(initialAssistant);
