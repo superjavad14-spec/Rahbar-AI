@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>ورود منابع نهج‌البلاغه | دانش‌پژوه</title>
+<style>
+:root{color-scheme:light dark;--bg:#f3f7f5;--panel:#fff;--text:#172b24;--muted:#60736b;--line:#dce7e1;--accent:#16865a;--soft:#e7f4ed;--danger:#a33333}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(circle at 85% 0,#dcefe4 0,transparent 38%),var(--bg);color:var(--text);font-family:Tahoma,Arial,sans-serif;display:grid;place-items:center;padding:22px}
+main{width:min(100%,620px);background:var(--panel);border:1px solid var(--line);border-radius:24px;padding:clamp(22px,5vw,38px);box-shadow:0 20px 70px #173c2b12}
+.brand{font-size:13px;color:var(--accent);font-weight:700;letter-spacing:.2px}h1{font-size:25px;margin:12px 0 8px}p{line-height:1.9;color:var(--muted);font-size:14px}.status{border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin:22px 0;background:color-mix(in srgb,var(--panel),var(--soft) 35%);font-size:14px;line-height:1.8}.status.error{border-color:#e8caca;color:var(--danger);background:#fff5f5}.status.ok{border-color:#b9dfc9;color:#176b46;background:#f0faf4}.upload{border:1px dashed #9bb9a8;border-radius:16px;padding:20px;margin-top:18px;background:#f8fbf9}label{display:block;font-weight:700;font-size:14px;margin-bottom:12px}input[type=file]{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--text)}button{border:0;border-radius:12px;padding:13px 20px;background:var(--accent);color:white;font-weight:700;font-size:14px;cursor:pointer;margin-top:14px;width:100%}button:disabled{opacity:.5;cursor:not-allowed}.small{font-size:12px}.back{display:inline-block;margin-top:18px;color:var(--accent);text-decoration:none;font-size:13px}
+@media(prefers-color-scheme:dark){:root{--bg:#101a15;--panel:#17231c;--text:#e7f1eb;--muted:#a9bbb0;--line:#2c4035;--soft:#1c3829}.upload{background:#14231b}.status.ok{background:#173323;color:#a8e0bf}.status.error{background:#351d1d;color:#ffc1c1}}
+</style>
+</head>
+<body>
+<main>
+<div class="brand">دانش‌پژوه · ابزار مدیریتی</div>
+<h1>بارگذاری منابع نهج‌البلاغه</h1>
+<p>این صفحه فقط برای حساب‌های دارای نقش مدیر فعال است. فایل بستهٔ یکپارچه‌سازی را انتخاب کنید؛ استخراج و انتقال در سمت مرورگر و سرور انجام می‌شود و کلید محرمانه در مرورگر قرار نمی‌گیرد.</p>
+<div id="status" class="status" role="status" aria-live="polite">در حال بررسی نشست حساب…</div>
+<section class="upload">
+<label for="bundle">بستهٔ یکپارچه‌سازی نهج‌البلاغه (.zip)</label>
+<input id="bundle" type="file" accept=".zip,application/zip" disabled>
+<button id="upload" type="button" disabled>بررسی و انتقال ۷٬۰۳۳ رکورد</button>
+<p class="small">فایل باید شامل nahj_sources.json.gz باشد. اجرای دوباره امن است و رکورد تکراری ایجاد نمی‌کند.</p>
+</section>
+<a class="back" href="./index.html">بازگشت به دانش‌پژوه</a>
+</main>
+<script>
+(function(){
+'use strict';
+const API='https://rahbar-ai-api.superjavad14.workers.dev';
+const KEY='rahbar-eitaa-session-v1';
+const status=document.getElementById('status'),fileInput=document.getElementById('bundle'),button=document.getElementById('upload');
+let token='';
+function show(message,kind){status.textContent=message;status.className='status'+(kind?' '+kind:'');}
+function sessionToken(){try{const x=JSON.parse(localStorage.getItem(KEY)||'null');return x&&typeof x.token==='string'?x.token:'';}catch(e){return '';}}
+async function api(path,options){const response=await fetch(API+path,Object.assign({cache:'no-store',credentials:'omit',headers:{Authorization:'Bearer '+token}},options||{}));const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||('خطای سرور '+response.status));return data;}
+async function unzipGzip(file){
+ const bytes=await file.arrayBuffer(),view=new DataView(bytes),u8=new Uint8Array(bytes);
+ let eocd=-1;for(let i=u8.length-22;i>=Math.max(0,u8.length-65558);i--){if(view.getUint32(i,true)===0x06054b50){eocd=i;break;}}
+ if(eocd<0)throw new Error('ساختار ZIP معتبر نیست.');
+ const entries=view.getUint16(eocd+10,true);let offset=view.getUint32(eocd+16,true);
+ for(let n=0;n<entries;n++){
+  if(view.getUint32(offset,true)!==0x02014b50)throw new Error('فهرست فایل‌های ZIP قابل خواندن نیست.');
+  const method=view.getUint16(offset+10,true),compressedSize=view.getUint32(offset+20,true),nameLen=view.getUint16(offset+28,true),extraLen=view.getUint16(offset+30,true),commentLen=view.getUint16(offset+32,true),localOffset=view.getUint32(offset+42,true);
+  const name=new TextDecoder().decode(u8.slice(offset+46,offset+46+nameLen));
+  if(name.endsWith('nahj_sources.json.gz')){
+   if(view.getUint32(localOffset,true)!==0x04034b50)throw new Error('سرآیند فایل داده در ZIP معتبر نیست.');
+   const localName=view.getUint16(localOffset+26,true),localExtra=view.getUint16(localOffset+28,true),start=localOffset+30+localName+localExtra;
+   const compressed=u8.slice(start,start+compressedSize);let payload;
+   if(method===0)payload=compressed;
+   else if(method===8){if(typeof DecompressionStream==='undefined')throw new Error('مرورگر از استخراج امن ZIP پشتیبانی نمی‌کند.');payload=new Uint8Array(await new Response(new Blob([compressed]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());}
+   else throw new Error('روش فشرده‌سازی فایل داده پشتیبانی نمی‌شود.');
+   return new Blob([payload],{type:'application/gzip'});
+  }
+  offset+=46+nameLen+extraLen+commentLen;
+ }
+ throw new Error('فایل nahj_sources.json.gz در بسته پیدا نشد.');
+}
+async function initialize(){
+ token=sessionToken();if(!token){show('ابتدا در صفحهٔ اصلی دانش‌پژوه با حساب ایتا وارد شوید و سپس این صفحه را دوباره باز کنید.','error');return;}
+ try{const state=await api('/api/admin/nahj-import');show('دسترسی مدیر تأیید شد. رکوردهای فعلی: '+state.source_chunks+' از ۷٬۰۳۳.','ok');fileInput.disabled=false;button.disabled=false;}
+ catch(e){show(e.message+' اگر حساب فعلی متعلق به مدیر پروژه است، دسترسی مدیر باید جداگانه و با تأیید مالک حساب فعال شود.','error');}
+}
+button.addEventListener('click',async function(){
+ if(button.disabled||!fileInput.files||!fileInput.files[0]){show('ابتدا فایل ZIP را انتخاب کنید.','error');return;}
+ button.disabled=true;fileInput.disabled=true;
+ try{
+  show('در حال استخراج فایل داده از بستهٔ ZIP…');
+  const gzip=await unzipGzip(fileInput.files[0]);
+  if(gzip.size<100||gzip.size>9500000)throw new Error('اندازه فایل داده خارج از محدوده معتبر است.');
+  show('فایل استخراج شد. در حال انتقال امن به سرور و ثبت دسته‌ای رکوردها…');
+  const result=await api('/api/admin/nahj-import',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/gzip'},body:gzip});
+  show('انتقال تأیید شد: '+result.source_chunks+' رکورد در پایگاه داده ثبت شده است.','ok');
+ }catch(e){show(e.message,'error');}
+ finally{fileInput.disabled=false;button.disabled=false;}
+});
+initialize();
+})();
+</script>
+</body>
+</html>
