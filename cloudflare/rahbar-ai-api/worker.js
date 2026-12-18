@@ -1163,7 +1163,7 @@ async function handleDebate(request, env) {
 /* Admin-only Nahj source import. The service-role key remains server-side. */
 async function nahjAdminGuard(request, env) {
   if (!env.EITAA_BOT_TOKEN || !env.SUPABASE_SERVICE_ROLE_KEY) return { response: reply({error:"سرویس واردسازی پیکربندی نشده است."},503) };
-  const match = (request.headers.get("Authorization") || "").match(/^Bearer\\s+([A-Za-z0-9._-]+)$/i);
+  const match = (request.headers.get("Authorization") || "").match(/^Bearer\s+([A-Za-z0-9._-]+)$/i);
   if (!match) return { response: reply({error:"ابتدا با حساب ایتا وارد شوید."},401) };
   try {
     const session = await authReadSession(match[1], env.EITAA_BOT_TOKEN);
@@ -1201,7 +1201,7 @@ async function handleNahjImport(request, env) {
     }
   }
   if (request.method !== "POST") return reply({error:"Method not allowed"},405);
-  if (!/^application\\/gzip(?:\\s*;|$)/i.test(request.headers.get("Content-Type") || "")) return reply({error:"فقط فایل nahj_sources.json.gz پذیرفته می‌شود."},415);
+  if (!/^application\/gzip(?:\s*;|$)/i.test(request.headers.get("Content-Type") || "")) return reply({error:"فقط فایل nahj_sources.json.gz پذیرفته می‌شود."},415);
   const declared = Number(request.headers.get("Content-Length") || 0);
   if (declared > 9500000) return reply({error:"حجم فایل فشرده بیش از حد مجاز است."},413);
   let compressed, bundle;
