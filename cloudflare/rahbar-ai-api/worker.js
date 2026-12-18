@@ -1289,7 +1289,7 @@ async function handleNahjImport(request, env) {
     return reply({error:"ارتباط با پایگاه داده هنگام ثبت این دسته قطع شد.",offset},502);
   }
 }
-/* End admin-only Nahj source import */
+/* End admin-only Nahj source import: resumable batches */
 
 export default {async fetch(request,env){
 if(request.method==="OPTIONS")return new Response(null,{status:204,headers:CORS});
