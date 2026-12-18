@@ -149,7 +149,7 @@ SDK باید از نشانی رسمی بارگذاری شود و نباید به
 - `EITAA_BOT_TOKEN`
 - `SUPABASE_SERVICE_ROLE_KEY`
 - `GEMINI_API_KEY`
-- `APINEX_API_KEY` (در صورت استفاده از مسیر جایگزین)
+- `groq_API` (مدل پشتیبان اصلی: `openai/gpt-oss-120b`؛ فقط در سمت Worker)\n- `APINEX_API_KEY` (پشتیبان سوم در صورت استفاده)
 
 ## آزمون و محدودیت انتشار
 
