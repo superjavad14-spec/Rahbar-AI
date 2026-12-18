@@ -12,9 +12,10 @@
 
 ## اجرای واردسازی در Windows PowerShell
 
-ابتدا وارد پوشهٔ مخزن شوید. سپس این دستورات را اجرا کنید:
+ابتدا وارد پوشهٔ مخزن شوید. اگر از Miniconda استفاده می‌کنید، محیط پایه را فعال کنید. سپس این دستورات را در PowerShell اجرا کنید:
 
 ```powershell
+conda activate base
 $env:SUPABASE_URL = "https://wsafucfmfcxgujicggiy.supabase.co"
 $secureKey = Read-Host "Supabase service_role/secret key" -AsSecureString
 $ptr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secureKey)
