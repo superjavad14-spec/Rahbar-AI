@@ -164,6 +164,8 @@ async function handleEitaaMe(request,env){
 const SOURCE_URL="https://raw.githubusercontent.com/superjavad14-spec/Rahbar-AI/main/Data/sources.json";
 const MODEL="gemini-3.1-flash-lite";
 const APINEX_MODEL="free/glm-5.3-flash";
+const GROQ_MODEL="openai/gpt-oss-120b";
+const GROQ_CHAT_URL="https://api.groq.com/openai/v1/chat/completions";
 const APINEX_CHAT_URL="https://api.apinex.bond/v1/chat/completions";
 const SUPABASE_URL="https://wsafucfmfcxgujicggiy.supabase.co";
 const FEEDBACK_WINDOW_DAYS=30;
@@ -881,6 +883,21 @@ async function callApinexFallback(systemPrompt,prompt,apiKey,signal){
   if(!text.trim())throw Error("apinex_empty_response");
   return text.trim();
 }
+async function callGroqFallback(systemPrompt,prompt,apiKey,signal,temperature=0.1,maxTokens=2400){
+  if(typeof apiKey!=="string"||!apiKey.trim())throw Error("groq_key_missing");
+  const response=await fetch(GROQ_CHAT_URL,{
+    method:"POST",
+    headers:{"Authorization":"Bearer "+apiKey,"Content-Type":"application/json","Accept":"application/json"},
+    body:JSON.stringify({model:GROQ_MODEL,messages:[{role:"system",content:systemPrompt},{role:"user",content:prompt}],temperature,max_completion_tokens:maxTokens,response_format:{type:"json_object"}}),
+    signal
+  });
+  const data=await response.json().catch(function(){return {};});
+  if(!response.ok)throw Error("groq_http_"+response.status);
+  const content=data&&data.choices&&data.choices[0]&&data.choices[0].message&&data.choices[0].message.content;
+  const text=typeof content==="string"?content:Array.isArray(content)?content.map(function(p){return p&&typeof p.text==="string"?p.text:"";}).join(""):"";
+  if(!text.trim())throw Error("groq_empty_response");
+  return text.trim();
+}
 function parseModelJson(text){
   const raw=String(text||"").trim().replace(/^\s*```(?:json)?\s*/i,"").replace(/\s*```\s*$/,"");
   try{return JSON.parse(raw);}catch(error){
@@ -1008,7 +1025,7 @@ async function getFeedbackGuidance(env){
 
 /* Debate mode: independent role-play participants, no RAG/source retrieval. */
 async function handleDebate(request, env) {
-  if (!env.GEMINI_API_KEY && !env.APINEX_API_KEY) return reply({error:"سرویس مدل روی سرور پیکربندی نشده است."},503);
+  if (!env.GEMINI_API_KEY && !env.groq_API && !env.APINEX_API_KEY) return reply({error:"سرویس مدل روی سرور پیکربندی نشده است."},503);
   let body;
   try {
     const raw = await request.text();
@@ -1142,15 +1159,27 @@ async function handleDebate(request, env) {
     geminiFailure = Error("gemini_key_missing");
   }
   if (!rawText && geminiFailure) {
-    if (!env.APINEX_API_KEY) return reply({error:"مدل اصلی در دسترس نیست و مدل جایگزین پیکربندی نشده است."},502);
-    try {
-      rawText = await callApinexFallback(systemPrompt,prompt,env.APINEX_API_KEY,AbortSignal.any([request.signal,deadline]));
-      activeModel = APINEX_MODEL;
-    } catch (e) {
-      if (request.signal.aborted) return reply({error:"درخواست مناظره متوقف شد."},499);
-      console.error("debate_model_fallback_failure",String(e).slice(0,160));
-      return reply({error:"هیچ‌یک از سرویس‌های مدل پاسخ معتبر ندادند."},502);
+    let groqFailure=null;
+    if(env.groq_API){
+      try {
+        rawText=await callGroqFallback(systemPrompt,prompt,env.groq_API,AbortSignal.any([request.signal,deadline]),task==="report"?0.2:0.65,task==="report"?3000:1800);
+        activeModel=GROQ_MODEL;
+      } catch(e) {
+        if(request.signal.aborted)return reply({error:"درخواست مناظره متوقف شد."},499);
+        groqFailure=e; console.warn("debate_groq_fallback_failure",String(e).slice(0,140));
+      }
     }
+    if(!rawText&&env.APINEX_API_KEY){
+      try {
+        rawText=await callApinexFallback(systemPrompt,prompt,env.APINEX_API_KEY,AbortSignal.any([request.signal,deadline]));
+        activeModel=APINEX_MODEL;
+      } catch(e) {
+        if(request.signal.aborted)return reply({error:"درخواست مناظره متوقف شد."},499);
+        console.error("debate_model_fallback_failure",String(e).slice(0,160));
+        return reply({error:"هیچ‌یک از سرویس‌های مدل پاسخ معتبر ندادند."},502);
+      }
+    }
+    if(!rawText)return reply({error:"مدل اصلی در دسترس نیست و هیچ مدل پشتیبان پاسخ‌گو نیست."},502);
   }
   let parsed;
   try { parsed = parseModelJson(rawText); } catch (e) { return reply({error:"پاسخ مدل برای مناظره ساختار معتبر نداشت."},502); }
@@ -1278,7 +1307,7 @@ if(u.pathname==="/health"&&request.method==="GET"){try{var ds=await getDocs();re
 if(u.pathname==="/api/feedback"&&request.method==="POST")return handleFeedback(request,env);
 if(u.pathname==="/api/debate/respond"&&request.method==="POST")return handleDebate(request,env);
 if(u.pathname!=="/api/chat"||request.method!=="POST")return reply({error:"Not found"},404);
-if(!env.GEMINI_API_KEY&&!env.APINEX_API_KEY)return reply({error:"کلید هیچ‌یک از سرویس‌های پاسخ‌گو روی سرور تنظیم نشده است."},503);
+if(!env.GEMINI_API_KEY&&!env.groq_API&&!env.APINEX_API_KEY)return reply({error:"کلید هیچ‌یک از سرویس‌های پاسخ‌گو روی سرور تنظیم نشده است."},503);
 var b;try{var raw=await request.text();if(raw.length>20000)return reply({error:"درخواست بیش از حد مجاز است."},413);b=JSON.parse(raw);}catch(e){return reply({error:"درخواست معتبر نیست."},400);}
 var q=typeof b.message==="string"?b.message.trim():"";if(!q)return reply({error:"لطفاً پرسش خود را بنویسید."},400);if(q.length>3000)return reply({error:"پرسش بیش از حد طولانی است."},413);
 var startedAt=Date.now();
@@ -1336,19 +1365,30 @@ var transientGeminiFailure=!!geminiFailure||(!!g&&!g.ok&&[408,429,500,502,503,50
 var activeModel=MODEL,txt="";
 if(transientGeminiFailure){
   try{if(g&&g.body)await g.body.cancel();}catch(e){}
-  if(!env.APINEX_API_KEY){
-    console.error("apinex_fallback_unconfigured",JSON.stringify({gemini_status:g?g.status:null}));
-    return reply({error:"Gemini موقتاً در دسترس نیست و کلید سرویس جایگزین روی سرور تنظیم نشده است.",provider_status:g?g.status:null},502);
+  let groqFailure=null;
+  if(env.groq_API){
+    try{
+      txt=await callGroqFallback(systemPrompt,prompt,env.groq_API,AbortSignal.any([request.signal,chatDeadline,AbortSignal.timeout(18000)]),0.1,2600);
+      activeModel=GROQ_MODEL;
+      console.warn("model_fallback_used",JSON.stringify({from:MODEL,to:GROQ_MODEL,reason:geminiFailure?"network_error":"http_"+g.status}));
+    }catch(error){
+      if(chatDeadline.aborted&&!request.signal.aborted)throw Error("chat_deadline_exceeded");
+      groqFailure=error;
+      console.warn("groq_fallback_failure",String(error).slice(0,140));
+    }
   }
-  try{
-    txt=await callApinexFallback(systemPrompt,prompt,env.APINEX_API_KEY,AbortSignal.any([request.signal,chatDeadline,AbortSignal.timeout(18000)]));
-    activeModel=APINEX_MODEL;
-    console.warn("model_fallback_used",JSON.stringify({from:MODEL,to:APINEX_MODEL,reason:geminiFailure?"network_error":"http_"+g.status}));
-  }catch(error){
-    if(chatDeadline.aborted&&!request.signal.aborted)throw Error("chat_deadline_exceeded");
-    console.error("apinex_fallback_failure",String(error).slice(0,160));
-    return reply({error:"Gemini پاسخ‌گو نبود و مدل جایگزین APInex نیز در حال حاضر پاسخ معتبری نداد.",fallback_model:APINEX_MODEL,provider_detail:String(error).slice(0,120)},502);
+  if(!txt&&env.APINEX_API_KEY){
+    try{
+      txt=await callApinexFallback(systemPrompt,prompt,env.APINEX_API_KEY,AbortSignal.any([request.signal,chatDeadline,AbortSignal.timeout(18000)]));
+      activeModel=APINEX_MODEL;
+      console.warn("model_fallback_used",JSON.stringify({from:groqFailure?GROQ_MODEL:MODEL,to:APINEX_MODEL,reason:"previous_fallback_unavailable"}));
+    }catch(error){
+      if(chatDeadline.aborted&&!request.signal.aborted)throw Error("chat_deadline_exceeded");
+      console.error("apinex_fallback_failure",String(error).slice(0,160));
+      return reply({error:"Gemini و مدل‌های پشتیبان Groq و APInex در حال حاضر پاسخ معتبر ندادند.",provider_detail:String(error).slice(0,120)},502);
+    }
   }
+  if(!txt)return reply({error:"Gemini در دسترس نیست و هیچ مدل پشتیبانِ پیکربندی‌شده‌ای پاسخ‌گو نیست.",provider_status:g?g.status:null},502);
 }else{
   var gd=await g.json().catch(function(){return {};});
   if(!g.ok){
