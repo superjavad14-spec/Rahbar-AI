@@ -782,11 +782,11 @@ async function getDocs(){if(cache&&Date.now()-cacheAt<300000)return cache;var st
 const NAHJ_CACHE_TTL = 5 * 60 * 1000;
 const nahjSearchCache = new Map();
 function nahjCitation(row) {
-  var ref = digits(row && (row.canonical_reference || row.reference) || "").replace(/\s+/g, " ").trim();
-  if (!/^(?:خطبه|نامه|حکمت) \d+$/u.test(ref)) return "";
-  if (row.source_role === "primary") return "نهج‌البلاغه، " + ref;
-  if (row.source_role === "support" && /^(?:khutba|letter|wisdom):\d+$/i.test(String(row.reference_id || ""))) return "نهج‌البلاغه، " + ref;
-  return "";
+  var refAscii = digits(row && (row.canonical_reference || row.reference) || "").replace(/\s+/g, " ").trim();
+  if (!/^(?:خطبه|نامه|حکمت) \d+$/u.test(refAscii)) return "";
+  if (row.source_role !== "primary" && !(row.source_role === "support" && /^(?:khutba|letter|wisdom):\d+$/i.test(String(row.reference_id || "")))) return "";
+  var ref = refAscii.replace(/\d/g, function(d) { return "۰۱۲۳۴۵۶۷۸۹"[Number(d)]; });
+  return "نهج‌البلاغه، " + ref;
 }
 async function getNahjDocs(question, parentSignal, env) {
   if (!env.SUPABASE_SERVICE_ROLE_KEY) throw Error("nahj_supabase_key_missing");
