@@ -1230,6 +1230,51 @@ function showAssistantView(assistantId) {
   dom.appBody.scrollTo({ top: 0, behavior: 'auto' });
 }
 
+
+async function refreshNahjStatus() {
+  const button = $('enter-nahj-assistant');
+  const status = button && button.closest('.assistant-card')?.querySelector('.assistant-status');
+  if (!status) return;
+  try {
+    const response = await fetch(CONFIG.API_BASE + '/health/nahj', {
+      cache: 'no-store',
+      signal: AbortSignal.timeout(CONFIG.HEALTH_TIMEOUT_MS),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (response.ok && data.ok) {
+      status.className = 'assistant-status is-ready';
+      status.innerHTML = '<i aria-hidden="true"></i>فعال';
+    } else {
+      status.className = 'assistant-status is-soon';
+      status.textContent = 'در انتظار بارگذاری منابع';
+    }
+  } catch (_) {
+    status.className = 'assistant-status is-soon';
+    status.textContent = 'وضعیت منابع نامشخص';
+  }
+}
+
+async function openNahjAssistant() {
+  const button = $('enter-nahj-assistant');
+  if (button) button.disabled = true;
+  try {
+    const response = await fetch(CONFIG.API_BASE + '/health/nahj', {
+      cache: 'no-store',
+      signal: AbortSignal.timeout(CONFIG.HEALTH_TIMEOUT_MS),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || !data.ok) {
+      toast('info', 'منابع نهج‌البلاغه هنوز به پایگاه داده منتقل نشده‌اند؛ پس از تکمیل بارگذاری دوباره تلاش کنید.');
+      return;
+    }
+    showAssistantView('nahj');
+  } catch (_) {
+    toast('error', 'بررسی آمادگی دستیار نهج‌البلاغه ممکن نشد. اتصال اینترنت را بررسی کنید.');
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
 /* ════════════════════════════════════════════════════════════════
    آغاز گفت‌وگوی تازه — تاریخچه فقط در حافظه نشست است
    ════════════════════════════════════════════════════════════════ */
@@ -1266,7 +1311,7 @@ dom.brandHome && dom.brandHome.addEventListener('click', (event) => {
 dom.enterLeaderAssistant && dom.enterLeaderAssistant.addEventListener('click', () => showAssistantView('leader-current'));
 dom.enterMartyrAssistant && dom.enterMartyrAssistant.addEventListener('click', () => showAssistantView('leader-martyr'));
 $('enter-emam-assistant') && $('enter-emam-assistant').addEventListener('click', () => showAssistantView('emam'));
-$('enter-nahj-assistant') && $('enter-nahj-assistant').addEventListener('click', () => showAssistantView('nahj'));
+$('enter-nahj-assistant') && $('enter-nahj-assistant').addEventListener('click', openNahjAssistant);
 
 dom.healthBtn && dom.healthBtn.addEventListener('click', () => checkHealth(true));
 dom.newChatBtn && dom.newChatBtn.addEventListener('click', startNewChat);
@@ -1277,5 +1322,6 @@ dom.newChatBtn && dom.newChatBtn.addEventListener('click', startNewChat);
 attachComposer('start');
 autoGrowInput();
 checkHealth(false);
+refreshNahjStatus();
 const initialAssistant = new URLSearchParams(window.location.search).get('assistant');
 if (['leader-martyr','nahj'].includes(initialAssistant)) showAssistantView(initialAssistant);
