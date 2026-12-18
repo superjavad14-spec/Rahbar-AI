@@ -7,10 +7,10 @@ const source = await readFile(new URL("../cloudflare/rahbar-ai-api/worker.js", i
 test("leader-martyr system prompt combines already-built strings without calling join on a string", () => {
   const match = source.match(/var systemPrompt=([^;]+);/);
   assert.ok(match, "system prompt construction must exist");
-  const buildPrompt = new Function("isMartyr", "isEmam", "RULES", "MARTYR_RULES", "return " + match[1] + ";");
-  assert.equal(buildPrompt(false, false, "base rules", "martyr rules"), "base rules");
-  assert.equal(buildPrompt(true, false, "base rules", "martyr rules"), "base rules\nmartyr rules");
-  assert.equal(buildPrompt(false, true, "base rules", "martyr rules"), "base rules\nبرای ادعاهای factual فقط از صفحات رسمی بازیابی‌شده از دامنه emam.com استفاده کن. این آرشیو ممکن است هم اسناد اولیه مانند متن صحیفه، سخنرانی، پیام و نامه و هم مطالب تحلیلی یا معرفی آثار داشته باشد. مطالب تحلیلی یا تدوینی را هرگز به امام خمینی نسبت نده؛ فقط سندی را شاهد مستقیم دیدگاه امام بدان که متن و عنوان آن به‌روشنی از بیانات، پیام، نامه یا نوشته خود ایشان حکایت کند. اگر نوع صفحه روشن نیست، انتساب مستقیم نده و محدودیت را توضیح بده.");
+  const buildPrompt = new Function("isMartyr", "isEmam", "RULES", "MARTYR_RULES", "EMAM_RULES", "return " + match[1] + ";");
+  assert.equal(buildPrompt(false, false, "base rules", "martyr rules", "emam rules"), "base rules");
+  assert.equal(buildPrompt(true, false, "base rules", "martyr rules", "emam rules"), "base rules\nmartyr rules");
+  assert.equal(buildPrompt(false, true, "base rules", "martyr rules", "emam rules"), "base rules\nemam rules");
 });
 
 const pageStart = source.indexOf("async function fetchOfficialKhameneiPage(");
