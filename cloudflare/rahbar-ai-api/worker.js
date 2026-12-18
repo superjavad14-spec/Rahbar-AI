@@ -204,6 +204,18 @@ const EMAM_RULES = [
   "اگر سند کافی پیدا نشد، محدودیت آرشیو را صریح بگو و پاسخ حدسی نساز."
 ].join("\n");
 
+const NAHJ_RULES = [
+  "این دستیار فقط برای پژوهش درباره متن و مفاهیم نهج‌البلاغه است.",
+  "متن اصلی عربی و ترجمه فارسی نهج‌البلاغه مرجع پایه هستند؛ شرح‌ها و کتاب‌های کمکی فقط برای فهم، زمینه‌سازی و یافتن شاهد پشتیبان استفاده می‌شوند.",
+  "در پاسخ، نام شرح‌ها، نام نویسندگان و عنوان منابع کمکی را ذکر نکن و آن‌ها را در فهرست منابع نمایش نده.",
+  "ارجاع قابل نمایش فقط به متن اصلی نهج‌البلاغه و فقط با قالب «نهج‌البلاغه، خطبه N»، «نهج‌البلاغه، نامه N» یا «نهج‌البلاغه، حکمت N» مجاز است.",
+  "شماره ارجاع فقط وقتی معتبر است که سرور آن را از شناسه صریح بخش اصلی یا پیوند ثبت‌شده و معتبر به بخش اصلی تأیید کرده باشد. شماره را از روی حدس، شباهت موضوعی یا شماره صفحه نساز.",
+  "اگر شاهد پشتیبان شماره معتبر و قابل تطبیق ندارد، می‌توانی از آن برای فهم موضوع استفاده کنی اما برای آن ارجاع نساز.",
+  "میان متن صریح امام علی(ع)، ترجمه، توضیح شارح و برداشت خودت تفاوت بگذار. شرح را به‌عنوان عبارت مستقیم نهج‌البلاغه نقل نکن.",
+  "اگر ترجمه یا متن بازیابی‌شده مبهم، ناقص یا دارای OCR خراب است، عدم قطعیت را روشن بیان کن و نقل‌قول ناقص را به متن اصلی نسبت نده.",
+  "در answer بخش منابع نساز؛ سرور پس از اعتبارسنجی فقط ارجاع‌های مجاز به نهج‌البلاغه را اضافه می‌کند."
+].join("\n");
+
 const MARTYR_CACHE_TTL = 5 * 60 * 1000;
 const MARTYR_CACHE_MAX = 32;
 const martyrSearchCache = new Map();
@@ -766,6 +778,51 @@ async function getEmamDocs(question, parentSignal, keywordTerms) {
   return docs;
 }
 async function getDocs(){if(cache&&Date.now()-cacheAt<300000)return cache;var stale=cache;try{var r=await fetch(SOURCE_URL,{signal:AbortSignal.timeout(8000),cf:{cacheTtl:300,cacheEverything:true}});if(!r.ok)throw Error("منابع بارگذاری نشدند: "+r.status);var j=await r.json();if(!Array.isArray(j.sources))throw Error("ساختار منابع نامعتبر است");var fresh=j.sources.filter(function(x){return x&&x.text;}).map(function(x){return{title:String(x.title||"سند بدون عنوان"),type:String(x.type||"سند"),text:String(x.text),date:dateOf(String(x.title||"")+" "+String(x.text||""))};});if(!fresh.length)throw Error("فهرست منابع خالی است");cache=fresh;cacheAt=Date.now();return cache;}catch(e){if(stale&&stale.length){console.error("source_fetch_failed_using_stale_cache",String(e).slice(0,160));return stale;}throw e;}}
+
+const NAHJ_CACHE_TTL = 5 * 60 * 1000;
+const nahjSearchCache = new Map();
+function nahjCitation(row) {
+  var ref = digits(row && (row.canonical_reference || row.reference) || "").replace(/\s+/g, " ").trim();
+  if (!/^(?:خطبه|نامه|حکمت) \d+$/u.test(ref)) return "";
+  if (row.source_role === "primary") return "نهج‌البلاغه، " + ref;
+  if (row.source_role === "support" && /^(?:khutba|letter|wisdom):\d+$/i.test(String(row.reference_id || ""))) return "نهج‌البلاغه، " + ref;
+  return "";
+}
+async function getNahjDocs(question, parentSignal, env) {
+  if (!env.SUPABASE_SERVICE_ROLE_KEY) throw Error("nahj_supabase_key_missing");
+  var key = norm(question);
+  var cached = nahjSearchCache.get(key);
+  if (cached && Date.now() - cached.at < NAHJ_CACHE_TTL) return cached.docs;
+  var baseTerms = tok(question), expanded = [];
+  baseTerms.forEach(function(term) { (SYN[term] || []).forEach(function(value) { expanded.push.apply(expanded, tok(value)); }); });
+  var searchText = Array.from(new Set(baseTerms.concat(expanded))).slice(0, 20).join(" OR ");
+  if (!searchText) return [];
+  var response = await fetch(SUPABASE_URL + "/rest/v1/rpc/search_nahj_source_chunks", {
+    method: "POST",
+    headers: authHeaders(env, {"Content-Type":"application/json"}),
+    body: JSON.stringify({search_text:searchText,result_limit:100}),
+    signal: parentSignal || AbortSignal.timeout(12000),
+    cf: {cacheTtl:0}
+  });
+  if (!response.ok) throw Error("nahj_search_http_" + response.status);
+  var rows = await response.json();
+  if (!Array.isArray(rows)) throw Error("nahj_search_invalid_response");
+  var docs = rows.filter(function(row) { return row && typeof row.content === "string" && row.content.trim(); }).map(function(row) {
+    var citation = nahjCitation(row);
+    return {
+      title: citation || "شاهد پشتیبان بدون ارجاع شماره‌دار",
+      type: row.source_role === "primary" ? "متن اصلی نهج‌البلاغه" : "شاهد پشتیبان",
+      text: String(row.content),
+      citation: citation,
+      source_role: row.source_role,
+      reference_id: row.reference_id || ""
+    };
+  });
+  if (nahjSearchCache.size >= 40) nahjSearchCache.delete(nahjSearchCache.keys().next().value);
+  nahjSearchCache.set(key, {at:Date.now(),docs:docs});
+  return docs;
+}
+
 function search(q,docs){
  var query=Array.from(new Set(tok(q))),expanded=new Map(),vocab=new Set(),normalized=norm(q);
  docs.forEach(function(d){tok(d.title+" "+d.text).forEach(function(t){vocab.add(t);});});
@@ -1112,6 +1169,7 @@ if(u.pathname==="/api/auth/logout"&&request.method==="POST")return handleEitaaLo
 
 if(u.pathname==="/health/leader-martyr"&&request.method==="GET"){try{var liveDocs=await getKhameneiDocs("عدالت اجتماعی و آزادی");return reply({ok:liveDocs.length>0,assistant:"leader-martyr",source_domain:"khamenei.ir",live_pages:liveDocs.length,cache_ttl_seconds:300,search_mode:"official-multi-query-primary-documents",status:liveDocs.length?"ready":"no-live-pages"},liveDocs.length?200:503);}catch(e){return reply({ok:false,assistant:"leader-martyr",source_domain:"khamenei.ir",error:"دسترسی به آرشیو رسمی ممکن نشد."},503);}}
 if(u.pathname==="/health/emam"&&request.method==="GET"){try{var emamDocs=await getEmamDocs("عدالت اجتماعی و استقلال");return reply({ok:emamDocs.length>0,assistant:"emam",source_domain:"emam.com",live_pages:emamDocs.length,cache_ttl_seconds:300,status:emamDocs.length?"ready":"no-live-pages"},emamDocs.length?200:503);}catch(e){return reply({ok:false,assistant:"emam",source_domain:"emam.com",error:"دسترسی به آرشیو رسمی ممکن نشد."},503);}}
+if(u.pathname==="/health/nahj"&&request.method==="GET"){if(!env.SUPABASE_SERVICE_ROLE_KEY)return reply({ok:false,assistant:"nahj",status:"not-configured"},503);try{var nr=await fetch(SUPABASE_URL+"/rest/v1/nahj_source_chunks?select=id&limit=1",{headers:authHeaders(env,{Prefer:"count=exact"}),signal:AbortSignal.timeout(8000),cf:{cacheTtl:0}});if(!nr.ok)throw Error("nahj_health_http_"+nr.status);var range=nr.headers.get("content-range")||"";var count=Number((range.split("/")[1]||"0").replace("*","0"));var ready=count>=7000;return reply({ok:ready,assistant:"nahj",status:ready?"ready":"sources-pending",source_chunks:count,expected_chunks:7033,retrieval:"supabase-pgroonga",citation_policy:"canonical-nahj-only"},ready?200:503);}catch(e){return reply({ok:false,assistant:"nahj",status:"database-unavailable",detail:String(e).slice(0,120)},503);}}
 if(u.pathname==="/health"&&request.method==="GET"){try{var ds=await getDocs();return reply({ok:true,service:"rahbar-ai-api",status:"chat-ready",source_files:new Set(ds.map(function(x){return x.title;})).size,source_chunks:ds.length,retrieval:"hybrid-keyword-synonym-fuzzy",evidence_validation:true,model:MODEL});}catch(e){return reply({ok:false,service:"rahbar-ai-api",status:"sources-unavailable",detail:String(e).slice(0,180)},503);}}
 if(u.pathname==="/api/feedback"&&request.method==="POST")return handleFeedback(request,env);
 if(u.pathname==="/api/debate/respond"&&request.method==="POST")return handleDebate(request,env);
@@ -1124,6 +1182,7 @@ var chatDeadline=AbortSignal.timeout(50000);
 try{
 var isMartyr=b.assistant==="leader-martyr";
 var isEmam=b.assistant==="emam";
+var isNahj=b.assistant==="nahj";
 var docs,emamKeywords=[];
 if(isMartyr){docs=await getKhameneiDocs(q,AbortSignal.any([request.signal,chatDeadline]));}
 else if(isEmam){
@@ -1131,16 +1190,20 @@ else if(isEmam){
   emamKeywords=await extractEmamKeywords(q,env,emamSignal);
   docs=await getEmamDocs(q,emamSignal,emamKeywords);
 }
+else if(isNahj){docs=await getNahjDocs(q,AbortSignal.any([request.signal,chatDeadline]),env);}
 else{docs=await getDocs();}
 var matches=search(isEmam&&emamKeywords.length?emamKeywords.join(" ")+" "+q:q,docs);
-if(isEmam&&!matches.length&&docs.length)matches=docs.slice(0,8);
+if((isEmam||isNahj)&&!matches.length&&docs.length)matches=docs.slice(0,8);
 var feedbackGuidance=isMartyr?"":await getFeedbackGuidance(env);
-if(!matches.length)return reply({answer:isMartyr?"در جست‌وجوی زنده منابع رسمی khamenei.ir صفحه‌ای با ارتباط کافی با این پرسش پیدا نشد. می‌توانید موضوع یا عبارت دقیق‌تری مطرح کنید.":isEmam?"در صفحات قابل بازیابی از آرشیو رسمی emam.com شاهد متنی کافی برای این پرسش پیدا نشد. عبارت یا موضوع دقیق‌تری را امتحان کنید.":"در منابع بارگذاری‌شده، سندی با ارتباط متنی کافی با این پرسش پیدا نشد. لطفاً پرسش را با واژه‌های دقیق‌تر یا نام موضوع مطرح کنید.",references:[],source:"",model:MODEL,retrieved_chunks:0,evidence_validated:false,question_type:qtype(q),follow_up_questions:[],assistant:isMartyr?"leader-martyr":isEmam?"emam":"leader-current"});
+if(!matches.length){
+ var noEvidenceMessage=isMartyr?"در جست‌وجوی زنده منابع رسمی khamenei.ir صفحه‌ای با ارتباط کافی با این پرسش پیدا نشد. می‌توانید موضوع یا عبارت دقیق‌تری مطرح کنید.":isEmam?"در صفحات قابل بازیابی از آرشیو رسمی emam.com شاهد متنی کافی برای این پرسش پیدا نشد. عبارت یا موضوع دقیق‌تری را امتحان کنید.":isNahj?"در منابع نهج‌البلاغهٔ بارگذاری‌شده شاهد متنی کافی برای این پرسش پیدا نشد. می‌توانید موضوع یا عبارت دقیق‌تری مطرح کنید.":"در منابع بارگذاری‌شده، سندی با ارتباط متنی کافی با این پرسش پیدا نشد. لطفاً پرسش را با واژه‌های دقیق‌تر یا نام موضوع مطرح کنید.";
+ return reply({answer:noEvidenceMessage,references:[],source:"",model:MODEL,retrieved_chunks:0,evidence_validated:false,question_type:qtype(q),follow_up_questions:[],assistant:isMartyr?"leader-martyr":isEmam?"emam":isNahj?"nahj":"leader-current"});
+}
 var selected=[],ctxLen=0;
 for(var i=0;i<matches.length;i++){var d=matches[i],block="شناسه: R"+(selected.length+1)+"\nعنوان: "+d.title+"\nنوع: "+d.type+(d.date?"\nتاریخ: "+String(d.date):"")+(d.url?"\nنشانی رسمی: "+d.url:"")+"\nمتن منبع:\n"+d.text.slice(0,6000);if(ctxLen+block.length>32000&&selected.length>=3)continue;selected.push(Object.assign({},d,{id:"R"+(selected.length+1),block:block}));ctxLen+=block.length+20;if(selected.length>=12)break;}
 var hist=historyOf(b.history),context=selected.map(function(x){return x.block;}).join("\n\n----------------\n\n");
 var prompt=["نوع پرسش: "+qtype(q),feedbackGuidance?("راهنمای بهبود بر پایه بازخوردهای اخیر:\n"+feedbackGuidance):"",hist?"گفتگوی قبلی فقط برای فهم ارجاع‌هاست و منبع factual نیست:\n"+hist:"","منابع بازیابی‌شده ممکن است شامل سند نامرتبط باشند. فقط شواهد واقعاً پشتیبان را انتخاب کن.",context,"پرسش فعلی:\n"+q,"خروجی فقط JSON و دقیقاً با این ساختار باشد: {\"answer\":\"متن پاسخ\",\"insufficient_evidence\":false,\"evidence\":[{\"source_id\":\"R1\",\"quote\":\"نقل‌قول دقیق منبع\"}],\"follow_up_questions\":[]}. answer پاسخ کامل باشد. evidence فقط شناسه‌های معتبر R و نقل‌قول مستقیم و دقیق از متن همان منبع داشته باشد. شناسه یا نقل‌قول ساختگی نساز."].filter(Boolean).join("\n\n");
-var systemPrompt=(isMartyr||isEmam)?RULES+"\n"+(isMartyr?MARTYR_RULES:EMAM_RULES):RULES;
+var systemPrompt=(isMartyr||isEmam)?RULES+"\n"+(isMartyr?MARTYR_RULES:EMAM_RULES):isNahj?RULES+"\n"+NAHJ_RULES:RULES;
 var geminiUrl="https://generativelanguage.googleapis.com/v1beta/models/"+MODEL+":generateContent";
 var geminiPayload=JSON.stringify({systemInstruction:{parts:[{text:systemPrompt}]},contents:[{role:"user",parts:[{text:prompt}]}],generationConfig:{temperature:0.1,maxOutputTokens:2200,responseMimeType:"application/json",responseSchema:{type:"OBJECT",properties:{answer:{type:"STRING"},insufficient_evidence:{type:"BOOLEAN"},evidence:{type:"ARRAY",items:{type:"OBJECT",properties:{source_id:{type:"STRING"},quote:{type:"STRING"}},required:["source_id","quote"]}},follow_up_questions:{type:"ARRAY",items:{type:"STRING"}}},required:["answer","insufficient_evidence","evidence","follow_up_questions"]}}});
 var geminiHeaders={"x-goog-api-key":env.GEMINI_API_KEY,"Content-Type":"application/json"};
@@ -1198,13 +1261,13 @@ if(!result||typeof result.answer!=="string")return reply({error:"پاسخ ساخ
 var ev=Array.isArray(result.evidence)?result.evidence:[],verified=[];
 ev.slice(0,12).forEach(function(x){var source=selected.find(function(y){return y.id===(x&&x.source_id);});if(!source||typeof x.quote!=="string"||!validQuote(x.quote,source.text))return;if(!verified.some(function(y){return y.id===source.id;}))verified.push(source);});
 var answer=String(result.answer).replace(/\n{1,2}#{0,3}\s*(منابع|مراجع)\s*[:：]?[\s\S]*$/i,"").trim();
-if(!verified.length)answer="در صفحات رسمی بازیابی‌شده، نقل‌قول مستقیم و قابل‌تأییدی برای پاسخ به این پرسش پیدا نشد. برای جلوگیری از نسبت‌دادن دیدگاه نادرست، پاسخ حدسی ارائه نمی‌کنم.";
+if(!verified.length)answer=isNahj?"در شواهد بازیابی‌شده نقل‌قول مستقیم و قابل‌اعتبارسنجی برای پاسخ به این پرسش پیدا نشد؛ برای جلوگیری از نسبت‌دادن نادرست مطلب به نهج‌البلاغه، پاسخ حدسی ارائه نمی‌کنم.":"در صفحات رسمی بازیابی‌شده، نقل‌قول مستقیم و قابل‌تأییدی برای پاسخ به این پرسش پیدا نشد. برای جلوگیری از نسبت‌دادن دیدگاه نادرست، پاسخ حدسی ارائه نمی‌کنم.";
 if(!answer)answer="در منابع بازیابی‌شده اطلاعات کافی برای پاسخ دقیق به این پرسش وجود ندارد.";
-var refs=Array.from(new Set(verified.map(function(x){return x.title;})));
-var references=(isMartyr||isEmam)?verified.map(function(x){return{title:x.title,type:x.type||"منبع رسمی",url:x.url};}):refs;
+var refs=Array.from(new Set(verified.map(function(x){return isNahj?x.citation:x.title;}).filter(Boolean)));
+var references=isNahj?refs:(isMartyr||isEmam)?verified.map(function(x){return{title:x.title,type:x.type||"منبع رسمی",url:x.url};}):refs;
 var follow=Array.isArray(result.follow_up_questions)?Array.from(new Set(result.follow_up_questions.filter(function(x){return typeof x==="string";}).map(function(x){return x.trim();}).filter(function(x){return x.length>8&&x.length<180;}))).slice(0,2):[];
 
 
-return reply({answer:answer,references:references,source:refs.join("؛ "),model:activeModel,retrieved_chunks:selected.length,retrieved_candidates:docs.length,evidence_validated:verified.length>0,question_type:qtype(q),follow_up_questions:follow,assistant:isMartyr?"leader-martyr":isEmam?"emam":"leader-current"});
+return reply({answer:answer,references:references,source:refs.join("؛ "),model:activeModel,retrieved_chunks:selected.length,retrieved_candidates:docs.length,evidence_validated:verified.length>0,question_type:qtype(q),follow_up_questions:follow,assistant:isMartyr?"leader-martyr":isEmam?"emam":isNahj?"nahj":"leader-current"});
 }catch(error){var timedOut=chatDeadline.aborted&&!request.signal.aborted;console.error("chat_failure",JSON.stringify({duration_ms:Date.now()-startedAt,timed_out:timedOut,error:String(error).slice(0,180)}));return reply({error:timedOut?"زمان پاسخ‌گویی به پایان رسید؛ لطفاً دوباره تلاش کنید.":"دریافت منابع یا ارتباط با سرویس پاسخ‌گویی با مشکل مواجه شد.",detail:timedOut?"chat_deadline_exceeded":String(error).slice(0,180)},timedOut?504:502);}
 }};
