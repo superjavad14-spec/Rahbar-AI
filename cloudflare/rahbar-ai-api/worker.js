@@ -1265,10 +1265,10 @@ if(!verified.length)answer=isNahj?"در شواهد بازیابی‌شده نق�
 if(!answer)answer="در منابع بازیابی‌شده اطلاعات کافی برای پاسخ دقیق به این پرسش وجود ندارد.";
 if(isNahj){
   var allowedNahjRefs=new Set(verified.map(function(x){return x.citation;}).filter(Boolean));
-  answer=answer.replace(/(?:نهج‌البلاغه\\s*[،:]\\s*)?(خطبه|نامه|حکمت)\\s*([۰-۹٠-٩0-9]+)/gu,function(match,kind,number){
+  answer=answer.replace(/(?:نهج‌البلاغه\s*[،:]\s*)?(خطبه|نامه|حکمت)\s*([۰-۹٠-٩0-9]+)/gu,function(match,kind,number){
     var citation=nahjCitation({source_role:"primary",canonical_reference:kind+" "+number});
     return allowedNahjRefs.has(citation)?citation:"";
-  }).replace(/[ \\t]{2,}/g," ").replace(/\\s+([،؛.])/g,"$1").trim();
+  }).replace(/[ \t]{2,}/g," ").replace(/\s+([،؛.])/g,"$1").trim();
 }
 var refs=Array.from(new Set(verified.map(function(x){return isNahj?x.citation:x.title;}).filter(Boolean)));
 var references=isNahj?refs:(isMartyr||isEmam)?verified.map(function(x){return{title:x.title,type:x.type||"منبع رسمی",url:x.url};}):refs;
