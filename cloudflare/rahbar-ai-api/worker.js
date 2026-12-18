@@ -213,7 +213,7 @@ const NAHJ_RULES = [
   "اگر شاهد پشتیبان شماره معتبر و قابل تطبیق ندارد، می‌توانی از آن برای فهم موضوع استفاده کنی اما برای آن ارجاع نساز.",
   "میان متن صریح امام علی(ع)، ترجمه، توضیح شارح و برداشت خودت تفاوت بگذار. شرح را به‌عنوان عبارت مستقیم نهج‌البلاغه نقل نکن.",
   "اگر ترجمه یا متن بازیابی‌شده مبهم، ناقص یا دارای OCR خراب است، عدم قطعیت را روشن بیان کن و نقل‌قول ناقص را به متن اصلی نسبت نده.",
-  "در answer بخش منابع نساز؛ سرور پس از اعتبارسنجی فقط ارجاع‌های مجاز به نهج‌البلاغه را اضافه می‌کند."
+  "در answer هیچ ارجاع شماره‌دار به خطبه، نامه یا حکمت ننویس؛ سرور فقط ارجاع‌های تأییدشده به متن اصلی نهج‌البلاغه را اضافه می‌کند."
 ].join("\n");
 
 const MARTYR_CACHE_TTL = 5 * 60 * 1000;
@@ -1263,6 +1263,13 @@ ev.slice(0,12).forEach(function(x){var source=selected.find(function(y){return y
 var answer=String(result.answer).replace(/\n{1,2}#{0,3}\s*(منابع|مراجع)\s*[:：]?[\s\S]*$/i,"").trim();
 if(!verified.length)answer=isNahj?"در شواهد بازیابی‌شده نقل‌قول مستقیم و قابل‌اعتبارسنجی برای پاسخ به این پرسش پیدا نشد؛ برای جلوگیری از نسبت‌دادن نادرست مطلب به نهج‌البلاغه، پاسخ حدسی ارائه نمی‌کنم.":"در صفحات رسمی بازیابی‌شده، نقل‌قول مستقیم و قابل‌تأییدی برای پاسخ به این پرسش پیدا نشد. برای جلوگیری از نسبت‌دادن دیدگاه نادرست، پاسخ حدسی ارائه نمی‌کنم.";
 if(!answer)answer="در منابع بازیابی‌شده اطلاعات کافی برای پاسخ دقیق به این پرسش وجود ندارد.";
+if(isNahj){
+  var allowedNahjRefs=new Set(verified.map(function(x){return x.citation;}).filter(Boolean));
+  answer=answer.replace(/(?:نهج‌البلاغه\\s*[،:]\\s*)?(خطبه|نامه|حکمت)\\s*([۰-۹٠-٩0-9]+)/gu,function(match,kind,number){
+    var citation=nahjCitation({source_role:"primary",canonical_reference:kind+" "+number});
+    return allowedNahjRefs.has(citation)?citation:"";
+  }).replace(/[ \\t]{2,}/g," ").replace(/\\s+([،؛.])/g,"$1").trim();
+}
 var refs=Array.from(new Set(verified.map(function(x){return isNahj?x.citation:x.title;}).filter(Boolean)));
 var references=isNahj?refs:(isMartyr||isEmam)?verified.map(function(x){return{title:x.title,type:x.type||"منبع رسمی",url:x.url};}):refs;
 var follow=Array.isArray(result.follow_up_questions)?Array.from(new Set(result.follow_up_questions.filter(function(x){return typeof x==="string";}).map(function(x){return x.trim();}).filter(function(x){return x.length>8&&x.length<180;}))).slice(0,2):[];
