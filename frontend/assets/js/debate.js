@@ -247,10 +247,9 @@
         if(ctrl.signal.aborted)break;
         if(!shouldStop){state.resumeRound=round+1;state.resumeAgentIndex=0;}
       }
-      await state.displayQueue;
-      hideTyping();
     }catch(e){hideTyping();if(!ctrl.signal.aborted)addTurn('agent','خطای سرویس',e.message);}
     finally{
+      try{await state.displayQueue;}catch(e){}
       hideTyping();state.controller=null;setBusy(false);
       if(state.stopped){updateStatus('بحث متوقف شد؛ می‌توانید آن را از همان نوبت ادامه دهید یا گزارش بگیرید.');$('debate-continue').hidden=false;}
       else {updateStatus(shouldStop?'بحث به نقطه جمع‌بندی رسید.':'اجرای مباحثه پایان یافت.');await makeReport();}
