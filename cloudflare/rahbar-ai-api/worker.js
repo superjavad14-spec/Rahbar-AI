@@ -1301,6 +1301,14 @@ async function handleTTS(request,env){
     const session=await authReadSession(auth[1],env.EITAA_BOT_TOKEN);
     if(!session||!await authSessionIsActive(auth[1],session,env))
       return reply({error:"نشست ایتا معتبر نیست؛ دوباره وارد شوید."},401);
+    const userQuery=new URLSearchParams({select:"id,is_active",id:"eq."+session.sub,limit:"1"});
+    const userResponse=await fetch(SUPABASE_URL+"/rest/v1/app_users?"+userQuery.toString(),{
+      headers:authHeaders(env),signal:AbortSignal.timeout(8000),cf:{cacheTtl:0}
+    });
+    if(!userResponse.ok)throw new Error("tts_account_check_"+userResponse.status);
+    const users=await userResponse.json();
+    if(!users.length||users[0].is_active===false)
+      return reply({error:"حساب ایتا برای استفاده از خواندن صوتی فعال نیست."},403);
   }catch(e){return reply({error:"بررسی نشست ایتا انجام نشد."},503);}
   const declared=Number(request.headers.get("Content-Length")||0);
   if(declared>16000)return reply({error:"متن برای خواندن صوتی بیش از حد مجاز است."},413);
