@@ -5,7 +5,7 @@
   const shell = $('app-shell'), main = $('app-body'), settingsView = $('settings-view');
   const settingsContent = $('settings-content'), nav = $('main-tabbar');
   if (!shell || !settingsView || !settingsContent) return;
-  const routes = ['/','/Rahbar','/Rahbar-shahid','/Emam','/Nahj-al-Balagha','/Setting','/Setting/Account','/Setting/Theme','/Setting/Support','/Setting/Plan','/Debate','/Discussion'];
+  const routes = ['/','/Rahbar','/Rahbar-shahid','/Emam','/Nahj-al-Balagha','/Setting','/Setting/Account','/Setting/Theme','/Setting/Support','/Setting/Plan','/Setting/Playback','/Debate','/Discussion'];
   let lastRoute = null;
   const base = (() => {
     const p = location.pathname;
@@ -38,6 +38,7 @@
     settingsView.hidden=true;
   }
   function showHome() {
+    if ($('assistant-history-btn')) $('assistant-history-btn').hidden = true;
     hideMainViews();
     if(main) main.hidden=false;
     settingsView.hidden=true;
@@ -59,6 +60,7 @@
     shell.dataset.view='assistant';
   }
   function renderSettings(route) {
+    if ($('assistant-history-btn')) $('assistant-history-btn').hidden = true;
     hideMainViews();
     const accountPage=$('account-dialog');
     if(accountPage) accountPage.hidden=true;
@@ -68,7 +70,7 @@
     if ($('composer-dock')) $('composer-dock').hidden=true;
     shell.dataset.view='settings';
     const title = route === '/Setting/Account' ? 'حساب کاربری' : route === '/Setting/Theme' ? 'ظاهر و تم' :
-      route === '/Setting/Support' ? 'پشتیبانی' : route === '/Setting/Plan' ? 'طرح و توکن‌ها' : 'تنظیمات';
+      route === '/Setting/Support' ? 'پشتیبانی' : route === '/Setting/Plan' ? 'طرح و توکن‌ها' : route === '/Setting/Playback' ? 'نمایش و صدا' : 'تنظیمات';
     $('settings-title').textContent=title;
     const quickControls=$('settings-quick-controls');
     if(quickControls) quickControls.hidden=route!=='/Setting/Theme';
@@ -83,6 +85,7 @@
         '<button class="settings-item" data-route="/Setting/Theme" type="button"><span class="settings-item-icon">◐</span><span class="settings-item-copy"><strong>ظاهر و تم</strong><small>حالت روشن یا تاریک</small></span><span class="settings-chevron">‹</span></button>'+
         '<button class="settings-item" data-route="/Setting/Plan" type="button"><span class="settings-item-icon">◇</span><span class="settings-item-copy"><strong>طرح و توکن‌ها</strong><small>وضعیت طرح فعلی و طرح‌های آینده</small></span><span class="settings-chevron">‹</span></button>'+
         '<button class="settings-item" data-route="/Setting/Support" type="button"><span class="settings-item-icon">؟</span><span class="settings-item-copy"><strong>پشتیبانی</strong><small>ارتباط با پشتیبانی دانش‌پژوه</small></span><span class="settings-chevron">‹</span></button>'+
+        '<button class="settings-item" data-route="/Setting/Playback" type="button"><span class="settings-item-icon">♫</span><span class="settings-item-copy"><strong>نمایش و صدا</strong><small>تنظیم مکث نمایش پاسخ‌ها در مباحثه و خواندن صوتی</small></span><span class="settings-chevron">‹</span></button>'+
         '</div><p class="settings-footnote">تنظیمات این نسخه در همین دستگاه اعمال می‌شوند؛ امکانات وابسته به سرویس خارجی تا زمان پیکربندی فعال نخواهند شد.</p>';
     } else if(route==='/Setting/Account') {
       settingsContent.innerHTML = back;
@@ -93,6 +96,13 @@
       settingsContent.innerHTML = back + '<div class="settings-panel"><div class="plan-current"><span>طرح فعلی</span><strong>رایگان (Free)</strong><small>همه کاربران در این نسخه در طرح رایگان هستند. مصرف توکن هنوز در سامانه ثبت و محاسبه نمی‌شود.</small></div><div class="plan-list"><article><strong>Plus</strong><span>به‌زودی</span><p>هنوز امکان خرید یا فعال‌سازی وجود ندارد.</p></article><article><strong>Pro</strong><span>به‌زودی</span><p>هنوز امکان خرید یا فعال‌سازی وجود ندارد.</p></article></div></div>';
     } else if(route==='/Setting/Support') {
       settingsContent.innerHTML = back + '<div class="settings-panel"><h2>پشتیبانی</h2><p>در حال حاضر کانال پشتیبانی و اتصال ایتایار هنوز پیکربندی نشده است.</p><p class="settings-warning">ارسال پیام و شناسه کاربری به کانال تا زمان ارائه شناسه کانال و اطلاعات اتصال ایتایار غیرفعال است. هیچ اطلاعاتی به مقصد نامشخص ارسال نمی‌شود.</p></div>';
+    } else if(route==='/Setting/Playback') {
+      const enabled = (()=>{try{return localStorage.getItem('dp-debate-read-delay')!=='false';}catch(e){return true;}})();
+      settingsContent.innerHTML = back + '<div class="settings-panel"><h2>نمایش پاسخ‌های مباحثه</h2><p>در مباحثه ربات‌ها، پاسخ بعدی پس از پایان تولید بلافاصله درخواست می‌شود؛ نمایش آن منتظر مکثی متناسب با طول پیام قبلی می‌ماند.</p><label class="settings-toggle-row" for="debate-reading-delay-toggle"><span><strong>مکث متناسب با زمان مطالعه</strong><small>مدت تقریبی بر اساس تعداد واژه‌ها و سرعت متوسط خواندن برآورد می‌شود.</small></span><input id="debate-reading-delay-toggle" type="checkbox" '+(enabled?'checked':'')+'></label><p class="settings-footnote">این تنظیم فقط ترتیب نمایش پاسخ‌ها را تغییر می‌دهد و زمان تولید مدل را افزایش نمی‌دهد. برای حذف مکث، گزینه را خاموش کنید.</p><h2>خواندن صوتی</h2><p>خواندن صوتی از Gemini TTS استفاده می‌کند. دکمه همان پیام هنگام تولید یا پخش صدا برای توقف در دسترس است.</p></div>';
+      $('debate-reading-delay-toggle')?.addEventListener('change',event=>{
+        try{localStorage.setItem('dp-debate-read-delay',event.target.checked?'true':'false');}
+        catch(e){if(typeof window.toast==='function')window.toast('error','ذخیره تنظیم نمایش در این مرورگر ممکن نشد.');}
+      });
     }
     const openAccount = () => navigate('/Setting/Account');
     $('settings-account-open')?.addEventListener('click',openAccount);
@@ -157,7 +167,7 @@
   function currentRoute(){return clean(location.pathname.startsWith(base)?location.pathname.slice(base.length-1):location.pathname);}
   function back() {
     const route=currentRoute();
-    if(route==='/Setting/Account'||route==='/Setting/Theme'||route==='/Setting/Support'||route==='/Setting/Plan') return navigate('/Setting',true);
+    if(route==='/Setting/Account'||route==='/Setting/Theme'||route==='/Setting/Support'||route==='/Setting/Plan'||route==='/Setting/Playback') return navigate('/Setting',true);
     if(route!=='/') return navigate('/',true);
     if(window.Eitaa?.WebApp?.close) window.Eitaa.WebApp.close();
   }

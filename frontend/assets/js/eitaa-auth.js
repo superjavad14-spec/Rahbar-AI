@@ -194,13 +194,32 @@
 
   async function restoreSession() {
     var session = readSession();
-    if (!session) return;
-    try {
-      var result = await apiRequest('/api/auth/me', null, session.token);
-      if (result && result.user) renderProfile(result.user);
-      else clearSession();
-    } catch (error) {
-      clearSession();
+    if (session) {
+      try {
+        var result = await apiRequest('/api/auth/me', null, session.token);
+        if (result && result.user) {
+          renderProfile(result.user);
+          return;
+        }
+        clearSession();
+      } catch (error) {
+        clearSession();
+      }
+    }
+
+    /* When launched inside Eitaa, authenticate immediately from signed initData.
+       Contact sharing remains an explicit, user-approved fallback only. */
+    var webApp = eitaaWebApp();
+    var initData = webApp && typeof webApp.initData === 'string' ? webApp.initData.trim() : '';
+    if (initData) {
+      await loginPrimary();
+      if (!currentUser) {
+        dialog.hidden = false;
+        fallback.hidden = !(webApp && typeof webApp.requestContact === 'function');
+      }
+    } else {
+      setStatus(statusLine, 'برای ورود خودکار، دانش‌پژوه را از داخل برنامک ایتا باز کنید.', 'info');
+      fallback.hidden = !(webApp && typeof webApp.requestContact === 'function');
     }
   }
 

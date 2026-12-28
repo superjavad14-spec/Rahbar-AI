@@ -82,6 +82,8 @@ const ICONS = {
 const state = {
   activeAssistant: 'leader-current',
   messages: [],        // {role, content, status, refs, qtype, followups, feedback, error}
+  conversationId: null,
+  conversationCreatedAt: 0,
   busy: false,
   editingIndex: null,  // اندیس پیام کاربری که در حال ویرایش است
   abortCtrl: null,
@@ -123,6 +125,7 @@ const dom = {
   healthBtn: $('health-status'),
   healthLabel: $('health-label'),
   newChatBtn: $('new-chat-btn'),
+  historyBtn: $('assistant-history-btn'),
 };
 
 /* ════════════════════════════════════════════════════════════════
@@ -444,6 +447,15 @@ function buildAssistantActions(msg) {
   const actions = el('div', 'msg-actions');
 
   if (msg.status === 'complete') {
+    const readBtn = el('button', 'act act-read', '<span>خواندن صوتی</span>');
+    readBtn.type = 'button';
+    readBtn.setAttribute('aria-label', 'خواندن صوتی پاسخ با Gemini');
+    readBtn.addEventListener('click', () => {
+      if (window.DaneshPajouhVoice) window.DaneshPajouhVoice.speak(msg.content || '', readBtn);
+      else toast('error', 'سرویس خواندن صوتی بارگذاری نشده است.');
+    });
+    actions.appendChild(readBtn);
+
     const copyBtn = el('button', 'act act-copy', ICONS.copy + '<span>کپی پاسخ</span>');
     copyBtn.type = 'button';
     copyBtn.setAttribute('aria-label', 'کپی متن پاسخ');
@@ -786,6 +798,7 @@ async function runAssistantTurn(assistantMsg, question, historyBase) {
     autoGrowInput();
     scrollToBottom();
     dom.input.focus({ preventScroll: true });
+    void persistAssistantConversation();
   }
 }
 
@@ -900,6 +913,7 @@ function sendMessage(question) {
   };
   state.messages.push(assistantMsg);
   dom.messages.appendChild(buildAssistantMessage(assistantMsg));
+  void persistAssistantConversation();
 
   dom.input.value = '';
   autoGrowInput();
@@ -1178,6 +1192,7 @@ async function checkHealth(manual) {
    ════════════════════════════════════════════════════════════════ */
 function showHomeView() {
   dom.shell.dataset.view = 'home';
+  if (dom.historyBtn) dom.historyBtn.hidden = true;
   dom.homeView.hidden = false;
   dom.startView.hidden = true;
   dom.chatView.hidden = true;
@@ -1187,8 +1202,11 @@ function showHomeView() {
 
 function showAssistantView(assistantId) {
   const nextAssistant = ['leader-martyr','emam','nahj'].includes(assistantId) ? assistantId : 'leader-current';
+  if (dom.historyBtn) dom.historyBtn.hidden = false;
   if (state.activeAssistant !== nextAssistant) {
     state.activeAssistant = nextAssistant;
+    state.conversationId = null;
+    state.conversationCreatedAt = 0;
     state.messages = [];
     dom.messages.innerHTML = '';
     state.editingIndex = null;
@@ -1275,8 +1293,78 @@ async function openNahjAssistant() {
   }
 }
 
+
+async function persistAssistantConversation() {
+  if (!window.DaneshLocalHistory || !state.messages.length) return;
+  const messages = state.messages
+    .filter(message => message && (message.role === 'user' || (message.role === 'assistant' && message.status === 'complete')))
+    .map(message => ({
+      role: message.role,
+      content: String(message.content || ''),
+      status: message.status || 'complete',
+      refs: Array.isArray(message.refs) ? message.refs : [],
+      qtype: message.qtype || null,
+      followups: Array.isArray(message.followups) ? message.followups : [],
+      model: message.model || null
+    }));
+  if (!messages.some(message => message.role === 'user')) return;
+  if (!state.conversationId) state.conversationId = window.DaneshLocalHistory.id();
+  if (!state.conversationCreatedAt) state.conversationCreatedAt = Date.now();
+  const firstQuestion = messages.find(message => message.role === 'user');
+  try {
+    await window.DaneshLocalHistory.save({
+      id: state.conversationId,
+      type: 'assistant',
+      assistantId: state.activeAssistant,
+      title: (firstQuestion.content || 'گفت‌وگو').slice(0, 100),
+      createdAt: state.conversationCreatedAt,
+      messages
+    });
+  } catch (error) {
+    console.warn('local_assistant_history_save_failed', String(error).slice(0, 120));
+  }
+}
+
+function openAssistantHistory() {
+  if (!window.DaneshLocalHistory) {
+    toast('error', 'ذخیره‌ساز سابقه بارگذاری نشده است.');
+    return;
+  }
+  window.DaneshLocalHistory.open({
+    type: 'assistant',
+    assistantId: state.activeAssistant,
+    onSelect: record => {
+      if (state.busy) return;
+      state.conversationId = record.id;
+      state.conversationCreatedAt = record.createdAt || Date.now();
+      state.messages = (record.messages || []).filter(message =>
+        message && (message.role === 'user' || (message.role === 'assistant' && message.status === 'complete'))
+      ).map(message => ({
+        role: message.role,
+        content: String(message.content || ''),
+        status: message.role === 'user' ? 'complete' : 'complete',
+        refs: Array.isArray(message.refs) ? message.refs : [],
+        qtype: message.qtype || null,
+        followups: Array.isArray(message.followups) ? message.followups : [],
+        model: message.model || null,
+        feedback: null
+      }));
+      dom.messages.innerHTML = '';
+      state.messages.forEach(message => {
+        dom.messages.appendChild(message.role === 'user' ? buildUserMessage(message) : buildAssistantMessage(message));
+      });
+      dom.startView.hidden = true;
+      dom.chatView.hidden = false;
+      attachComposer('dock');
+      dom.dock.classList.remove('is-empty');
+      dom.appBody.scrollTo({ top: dom.appBody.scrollHeight, behavior: 'auto' });
+      state.autoStick = true;
+    }
+  });
+}
+
 /* ════════════════════════════════════════════════════════════════
-   آغاز گفت‌وگوی تازه — تاریخچه فقط در حافظه نشست است
+   آغاز گفت‌وگوی تازه — سابقهٔ قبلی در IndexedDB باقی می‌ماند
    ════════════════════════════════════════════════════════════════ */
 function startNewChat() {
   if (state.busy) {
@@ -1290,6 +1378,8 @@ function startNewChat() {
   const confirmed = window.confirm('گفت‌وگوی فعلی پاک شود و گفت‌وگوی تازه‌ای آغاز شود؟');
   if (!confirmed) return;
   state.messages = [];
+  state.conversationId = null;
+  state.conversationCreatedAt = 0;
   state.editingIndex = null;
   dom.messages.innerHTML = '';
   dom.chatView.hidden = true;
@@ -1315,6 +1405,7 @@ $('enter-nahj-assistant') && $('enter-nahj-assistant').addEventListener('click',
 
 dom.healthBtn && dom.healthBtn.addEventListener('click', () => checkHealth(true));
 dom.newChatBtn && dom.newChatBtn.addEventListener('click', startNewChat);
+dom.historyBtn && dom.historyBtn.addEventListener('click', openAssistantHistory);
 
 /* ════════════════════════════════════════════════════════════════
    راه‌اندازی

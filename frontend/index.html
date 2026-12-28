@@ -32,6 +32,7 @@
   <link rel="stylesheet" href="./assets/css/debate.css">
   <link rel="stylesheet" href="./assets/css/auth.css">
   <link rel="stylesheet" href="./assets/css/settings.css">
+  <link rel="stylesheet" href="./assets/css/feature-addons.css">
 </head>
 
 <body>
@@ -54,6 +55,7 @@
             <span class="health-dot" aria-hidden="true"></span>
             <span class="health-label" id="health-label">در حال بررسی…</span>
           </button>
+          <button class="assistant-history-btn" id="assistant-history-btn" type="button" hidden>سابقه گفت‌وگو</button>
           <span class="badge-version">نسخه آزمایشی</span>
           <button class="account-trigger home-settings-trigger" id="settings-home-trigger" type="button" aria-label="تنظیمات" title="تنظیمات">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-1.7 2.9-.2-.1a1.7 1.7 0 0 0-1.8.1l-.2.1-3.4-.8-.1-.2a1.7 1.7 0 0 0-1.5-1l-.2 0-3.4.8-.1-.2a1.7 1.7 0 0 0-1.8-.1l-.2.1-1.7-2.9.1-.1A1.7 1.7 0 0 0 4 13.7l-.1-.2v-3.1l.2-.1a1.7 1.7 0 0 0 .8-1.7l-.1-.2 1.7-2.9.2.1a1.7 1.7 0 0 0 1.8-.1l.2-.1 3.4.8.1.2a1.7 1.7 0 0 0 1.5 1l.2 0 3.4-.8.1.2a1.7 1.7 0 0 0 1.8.1l.2-.1 1.7 2.9-.1.1a1.7 1.7 0 0 0-.3 1.9l.1.2v3.1z"/></svg>
@@ -257,7 +259,7 @@
             </div>
           </div>
 
-          <p class="privacy-note"><svg class="dp-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="10.5" width="13" height="9.5" rx="2.5"/><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3"/></svg>ورود به حساب ایتا اختیاری است؛ اطلاعات حساب برای شناسایی کاربر نگهداری می‌شود، اما تاریخچه گفت‌وگو در این نسخه ذخیره نمی‌شود.
+          <p class="privacy-note"><svg class="dp-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="10.5" width="13" height="9.5" rx="2.5"/><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3"/></svg>در محیط ایتا، ورود با داده امضاشده هنگام بازشدن برنامه انجام می‌شود. سابقه گفت‌وگوها فقط در حافظه محلی همین مرورگر ذخیره می‌شود.
           </p>
         </div>
       </section>
@@ -274,21 +276,21 @@
           <header class="debate-heading"><h1 id="debate-title">مناظره‌گر</h1><p>موضوع را تعیین کنید و استدلال‌ها را از چند زاویه بسنجید.</p></header>
           <section class="debate-setup" id="debate-setup">
             <div class="debate-card">
-              <h2>موضوع و شیوه مناظره</h2>
+              <div class="debate-card-head"><h2>موضوع و شیوه مناظره</h2><button class="debate-button" id="debate-history-btn" type="button">سابقه گفتگوها</button></div>
               <div class="debate-field"><label for="debate-topic">موضوع مناظره</label><textarea class="debate-textarea" id="debate-topic" maxlength="1000" placeholder="مثلاً: آیا آموزش حضوری از آموزش مجازی مؤثرتر است؟"></textarea></div>
               <div class="debate-field"><span>حالت مناظره</span><div class="debate-mode-row"><button class="debate-mode-btn" type="button" data-debate-mode="auto" aria-pressed="false">مباحثه ربات‌ها</button><button class="debate-mode-btn" type="button" data-debate-mode="interactive" aria-pressed="true">مناظره با ربات</button></div><p class="debate-help" id="debate-mode-description">دو یا سه ربات با مواضع و تنظیمات مستقل بحث می‌کنند؛ شما می‌توانید هر لحظه اجرا را متوقف کنید.</p></div>
               <div class="debate-field" id="debate-agent-count-wrap"><label for="debate-agent-count">تعداد شرکت‌کنندگان ربات</label><select class="debate-select" id="debate-agent-count"><option value="2">۲ ربات</option><option value="3">۳ ربات</option></select></div>
               <div class="debate-field" id="debate-user-position-wrap" hidden><label for="debate-user-position">موضع ربات</label><select class="debate-select" id="debate-user-position"><option value="support">موافق موضوع</option><option value="oppose" selected>مخالف موضوع</option></select></div>
               <div class="debate-field"><label for="debate-max-rounds">حداکثر دور مناظره</label><select class="debate-select" id="debate-max-rounds"><option value="2">۲ دور</option><option value="3">۳ دور</option><option value="4" selected>۴ دور</option><option value="5">۵ دور</option><option value="6">۶ دور</option><option value="7">۷ دور</option><option value="8">۸ دور</option></select><p class="debate-help">این مقدار سقف اجراست؛ مناظره خودکار می‌تواند زودتر پایان یابد.</p></div>
             </div>
-            <div class="debate-card"><h2>تنظیمات مستقل شرکت‌کنندگان</h2><div class="debate-grid" id="debate-agent-configs"></div><p class="debate-note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v6M12 7.4v.2"/></svg>مدل پاسخ‌گو به‌صورت خودکار از میان سرویس‌های پیکربندی‌شده انتخاب می‌شود. در این نسخه، منابع بیرونی، استناد، داور مستقل، تاریخچه دائمی و محاسبه هزینه فعال نیستند. خروجی مناظره شبیه‌سازی است و لزوماً بیانگر واقعیت نیست.</p><div class="debate-actions" style="margin-top:14px"><button class="debate-button primary" id="debate-start" type="button">شروع مناظره</button></div></div>
+            <div class="debate-card"><h2>تنظیمات مستقل شرکت‌کنندگان</h2><div class="debate-grid" id="debate-agent-configs"></div><p class="debate-note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v6M12 7.4v.2"/></svg>مدل پاسخ‌گو به‌صورت خودکار از میان سرویس‌های پیکربندی‌شده انتخاب می‌شود. در این نسخه منابع بیرونی و داور مستقل فعال نیستند؛ سابقه این گفت‌وگو فقط در حافظه محلی همین مرورگر ذخیره می‌شود. خروجی مناظره شبیه‌سازی است و لزوماً بیانگر واقعیت نیست.</p><div class="debate-actions" style="margin-top:14px"><button class="debate-button primary" id="debate-start" type="button">شروع مناظره</button></div></div>
           </section>
           <section class="debate-live" id="debate-live" hidden>
             <div class="debate-card">
               <div class="debate-live-head"><h2 id="debate-live-title">مناظره</h2><span class="debate-status" id="debate-status" role="status" aria-live="polite">آماده</span></div>
               <div class="debate-transcript" id="debate-transcript"><p class="debate-empty">هنوز گفت‌وگویی آغاز نشده است.</p></div>
-              <div class="debate-live-actions" style="margin-top:14px"><button class="debate-button danger" id="debate-stop" type="button" hidden>توقف فوری</button><button class="debate-button" id="debate-continue" type="button" hidden>ادامه مباحثه</button><button class="debate-button primary" id="debate-finish" type="button">پایان و دریافت گزارش</button><button class="debate-button" id="debate-back-setup" type="button">بازگشت به تنظیمات</button><button class="debate-button" id="debate-reset" type="button">مناظره تازه</button></div>
-              <form class="debate-user-reply" id="debate-user-reply" hidden style="margin-top:16px"><label for="debate-user-input">نوبت شما</label><textarea class="debate-textarea" id="debate-user-input" maxlength="4000" placeholder="استدلال یا پاسخ خود را بنویسید…"></textarea><button class="debate-button primary" id="debate-send-reply" type="submit">ارسال پاسخ</button></form>
+              <div class="debate-live-actions" style="margin-top:14px"><button class="debate-button" id="debate-history-live-btn" type="button">سابقه گفتگوها</button><button class="debate-button danger" id="debate-stop" type="button" hidden>توقف فوری</button><button class="debate-button" id="debate-continue" type="button" hidden>ادامه مباحثه</button><button class="debate-button primary" id="debate-finish" type="button">پایان و دریافت گزارش</button><button class="debate-button" id="debate-back-setup" type="button">بازگشت به تنظیمات</button><button class="debate-button" id="debate-reset" type="button">مناظره تازه</button></div>
+              <form class="debate-user-reply" id="debate-user-reply" hidden style="margin-top:16px"><label for="debate-user-input">نوبت شما</label><textarea class="debate-textarea" id="debate-user-input" maxlength="4000" placeholder="استدلال یا پاسخ خود را بنویسید…"></textarea><div class="debate-reply-actions"><button class="debate-button debate-voice-input" id="debate-voice-input" type="button" aria-label="تایپ صوتی">تایپ صوتی</button><button class="debate-button primary" id="debate-send-reply" type="submit">ارسال پاسخ</button></div></form>
               <section class="debate-report" id="debate-report" hidden style="margin-top:16px"></section>
             </div>
           </section>
@@ -441,6 +443,8 @@
   <script defer src="./assets/vendor/marked.min.js"></script>
   <script defer src="./assets/vendor/purify.min.js"></script>
   <script defer src="./assets/js/toast.js"></script>
+  <script defer src="./assets/js/local-history.js"></script>
+  <script defer src="./assets/js/voice.js"></script>
   <script defer src="./assets/js/app.js"></script>
   <script defer src="./assets/js/debate.js"></script>
   <script defer src="./assets/js/eitaa-auth.js"></script>
