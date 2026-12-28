@@ -48,3 +48,33 @@ test("debate handler does not call the RAG retrieval pipeline", () => {
   assert.doesNotMatch(handler, /getDocs\(|getKhameneiDocs\(|search\(/);
   assert.match(source, /u\.pathname===\"\/api\/debate\/respond\"/);
 });
+
+
+test("debate endpoint maps its own provider deadline to HTTP 504", async () => {
+  const originalFetch = globalThis.fetch;
+  const originalTimeout = AbortSignal.timeout;
+  globalThis.fetch = async (_url, init = {}) => {
+    if (init.signal?.aborted) throw init.signal.reason || new DOMException("Aborted", "AbortError");
+    return new Promise((_, reject) => {
+      init.signal.addEventListener("abort", () => {
+        reject(init.signal.reason || new DOMException("Aborted", "AbortError"));
+      }, { once: true });
+    });
+  };
+  AbortSignal.timeout = () => {
+    const controller = new AbortController();
+    controller.abort(new DOMException("Timed out", "TimeoutError"));
+    return controller.signal;
+  };
+  try {
+    const response = await handleDebate(request({
+      task: "respond", mode: "interactive", topic: "آموزش", userMessage: "ادامه بده"
+    }), { GEMINI_API_KEY: "test-key" });
+    assert.equal(response.status, 504);
+    const body = await response.json();
+    assert.match(body.error, /زمان پاسخ‌گویی/);
+  } finally {
+    globalThis.fetch = originalFetch;
+    AbortSignal.timeout = originalTimeout;
+  }
+});

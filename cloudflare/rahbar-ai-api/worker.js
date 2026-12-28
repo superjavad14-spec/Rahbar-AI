@@ -1158,6 +1158,9 @@ async function handleDebate(request, env) {
   } else {
     geminiFailure = Error("gemini_key_missing");
   }
+  if (deadline.aborted && !request.signal.aborted) {
+    return reply({error:"زمان پاسخ‌گویی به پایان رسید؛ لطفاً دوباره تلاش کنید."},504);
+  }
   if (!rawText && geminiFailure) {
     let groqFailure=null;
     if(env.groq_API){
