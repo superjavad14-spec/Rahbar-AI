@@ -1291,9 +1291,85 @@ async function handleNahjImport(request, env) {
 }
 /* End admin-only Nahj source import: resumable batches; verified */
 
+/* Gemini text-to-speech; requires an active Eitaa session. */
+async function handleTTS(request,env){
+  if(!env.GEMINI_API_KEY||!env.EITAA_BOT_TOKEN||!env.SUPABASE_SERVICE_ROLE_KEY)
+    return reply({error:"سرویس خواندن صوتی یا احراز هویت روی سرور پیکربندی نشده است."},503);
+  const auth=(request.headers.get("Authorization")||"").match(/^Bearer\s+([A-Za-z0-9._-]+)$/i);
+  if(!auth)return reply({error:"برای خواندن صوتی ابتدا با حساب ایتا وارد شوید."},401);
+  try{
+    const session=await authReadSession(auth[1],env.EITAA_BOT_TOKEN);
+    if(!session||!await authSessionIsActive(auth[1],session,env))
+      return reply({error:"نشست ایتا معتبر نیست؛ دوباره وارد شوید."},401);
+  }catch(e){return reply({error:"بررسی نشست ایتا انجام نشد."},503);}
+  const declared=Number(request.headers.get("Content-Length")||0);
+  if(declared>16000)return reply({error:"متن برای خواندن صوتی بیش از حد مجاز است."},413);
+  let body;
+  try{
+    const raw=await request.text();
+    if(raw.length>16000)return reply({error:"متن برای خواندن صوتی بیش از حد مجاز است."},413);
+    body=JSON.parse(raw);
+  }catch(e){return reply({error:"درخواست خواندن صوتی معتبر نیست."},400);}
+  const text=typeof body.text==="string"?body.text.trim():"";
+  if(!text)return reply({error:"متنی برای خواندن ارسال نشده است."},400);
+  if(text.length>6500)return reply({error:"حداکثر طول متن برای خواندن صوتی ۶۵۰۰ نویسه است."},413);
+  const allowedVoices=["Kore","Puck","Charon","Aoede","Zephyr"];
+  const voice=allowedVoices.includes(body.voice)?body.voice:"Kore";
+  const deadline=AbortSignal.timeout(55000);
+  try{
+    const response=await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-lite-tts:generateContent",{
+      method:"POST",
+      headers:{"x-goog-api-key":env.GEMINI_API_KEY,"Content-Type":"application/json"},
+      body:JSON.stringify({
+        contents:[{role:"user",parts:[{text:text}]}],
+        generationConfig:{
+          responseModalities:["AUDIO"],
+          speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:voice}}}
+        }
+      }),
+      signal:AbortSignal.any([request.signal,deadline])
+    });
+    const data=await response.json().catch(()=>({}));
+    if(!response.ok){
+      const detail=String(data&&data.error&&data.error.message||"Gemini TTS error").replace(/AIza[0-9A-Za-z_-]+/g,"[REDACTED]").slice(0,240);
+      console.warn("gemini_tts_http_failure",response.status,detail);
+      return reply({error:"سرویس Gemini برای تولید صدا پاسخ‌گو نیست.",provider_status:response.status,provider_detail:detail},502);
+    }
+    const parts=data&&data.candidates&&data.candidates[0]&&data.candidates[0].content&&data.candidates[0].content.parts;
+    const audioPart=Array.isArray(parts)?parts.find(part=>part&&part.inlineData&&typeof part.inlineData.data==="string"):null;
+    if(!audioPart)return reply({error:"Gemini صدای معتبری برنگرداند."},502);
+    const encoded=audioPart.inlineData.data;
+    const mime=String(audioPart.inlineData.mimeType||"audio/wav");
+    if(!mime.toLowerCase().includes("wav")&&mime.toLowerCase().includes("pcm")){
+      const binary=atob(encoded),pcm=new Uint8Array(binary.length);
+      for(let i=0;i<binary.length;i++)pcm[i]=binary.charCodeAt(i);
+      const rateMatch=mime.match(/rate=(\d+)/i),sampleRate=rateMatch?Number(rateMatch[1]):24000;
+      const channels=1,bits=16,blockAlign=channels*bits/8;
+      const wav=new Uint8Array(44+pcm.length),view=new DataView(wav.buffer);
+      const write=(offset,value)=>{for(let i=0;i<value.length;i++)wav[offset+i]=value.charCodeAt(i);};
+      write(0,"RIFF");view.setUint32(4,36+pcm.length,true);write(8,"WAVE");write(12,"fmt ");
+      view.setUint32(16,16,true);view.setUint16(20,1,true);view.setUint16(22,channels,true);
+      view.setUint32(24,sampleRate,true);view.setUint32(28,sampleRate*blockAlign,true);
+      view.setUint16(32,blockAlign,true);view.setUint16(34,bits,true);write(36,"data");
+      view.setUint32(40,pcm.length,true);wav.set(pcm,44);
+      let binaryWav="";
+      for(let offset=0;offset<wav.length;offset+=8192){
+        binaryWav+=String.fromCharCode.apply(null,wav.subarray(offset,Math.min(offset+8192,wav.length)));
+      }
+      return reply({audio:btoa(binaryWav),mime_type:"audio/wav",model:"gemini-3.8-flash-lite-tts",voice});
+    }
+    return reply({audio:encoded,mime_type:mime,model:"gemini-3.8-flash-lite-tts",voice});
+  }catch(error){
+    if(request.signal.aborted)return reply({error:"درخواست خواندن صوتی متوقف شد."},499);
+    console.error("gemini_tts_failure",String(error).slice(0,180));
+    return reply({error:deadline.aborted?"زمان تولید صدای پاسخ به پایان رسید.":"تولید صدای پاسخ با خطا روبه‌رو شد."},deadline.aborted?504:502);
+  }
+}
+
 export default {async fetch(request,env){
 if(request.method==="OPTIONS")return new Response(null,{status:204,headers:CORS});
 var u=new URL(request.url);
+if(u.pathname==="/api/tts"&&request.method==="POST")return handleTTS(request,env);
 if(u.pathname==="/api/auth/eitaa"&&request.method==="POST")return handleEitaaAuth(request,env,"init_data");
 if(u.pathname==="/api/auth/contact"&&request.method==="POST")return handleEitaaAuth(request,env,"contact");
 if(u.pathname==="/api/auth/me"&&request.method==="GET")return handleEitaaMe(request,env);

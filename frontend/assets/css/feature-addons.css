@@ -1,0 +1,51 @@
+
+/* Additional history, playback and speech controls. */
+.assistant-history-btn{
+  border:1px solid var(--line);border-radius:999px;padding:7px 12px;
+  background:var(--surface);color:var(--ink-strong);font:inherit;font-size:12px;
+  cursor:pointer;white-space:nowrap;transition:background .2s,border-color .2s;
+}
+.assistant-history-btn:hover,.dp-history-open:hover,.debate-turn-read:hover{background:var(--brand-soft);border-color:var(--brand-ring)}
+.act-read{color:var(--brand-ink)}
+.act-read[data-voice-state="loading"],.act-read[data-voice-state="playing"]{color:var(--accent-ink);font-weight:700}
+.dp-history-dialog{
+  width:min(620px,calc(100vw - 28px));max-height:82dvh;margin:auto;padding:0;
+  border:1px solid var(--line);border-radius:20px;background:var(--glass-2);
+  color:var(--ink);box-shadow:var(--shadow-3);backdrop-filter:blur(20px);
+}
+.dp-history-dialog::backdrop{background:rgba(5,16,12,.62);backdrop-filter:blur(3px)}
+.dp-history-head{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:15px 18px;border-bottom:1px solid var(--line);background:var(--surface)}
+.dp-history-head h2{margin:0;font-size:17px;color:var(--ink-strong)}
+.dp-history-close{width:34px;height:34px;border:1px solid var(--line);border-radius:50%;background:var(--surface-dim);font-size:23px;line-height:1;cursor:pointer}
+.dp-history-list{display:grid;gap:9px;padding:14px;overflow:auto;max-height:calc(82dvh - 68px)}
+.dp-history-item{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;border:1px solid var(--line);border-radius:13px;background:var(--surface)}
+.dp-history-copy{min-width:0;display:grid;gap:3px}
+.dp-history-copy strong{overflow-wrap:anywhere;font-size:13px;color:var(--ink-strong)}
+.dp-history-copy small{font-size:11px;color:var(--muted)}
+.dp-history-actions{display:flex;flex:none;gap:6px}
+.dp-history-open,.dp-history-delete{border:1px solid var(--line);border-radius:9px;background:var(--surface-dim);padding:6px 9px;font:inherit;font-size:11px;cursor:pointer}
+.dp-history-delete{color:var(--danger)}
+.dp-history-empty{padding:24px 12px;text-align:center;color:var(--muted);font-size:13px}
+.debate-card-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.debate-card-head h2{margin:0}
+.debate-reply-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.debate-typing{display:flex;align-items:center;gap:9px;align-self:flex-end;padding:8px 12px;color:var(--muted);font-size:12px}
+.debate-typing-dots{display:inline-flex;gap:4px}
+.debate-typing-dots i{width:6px;height:6px;border-radius:50%;background:var(--brand);animation:dp-typing 1s ease-in-out infinite}
+.debate-typing-dots i:nth-child(2){animation-delay:.15s}
+.debate-typing-dots i:nth-child(3){animation-delay:.3s}
+@keyframes dp-typing{0%,100%{opacity:.3;transform:translateY(0)}45%{opacity:1;transform:translateY(-3px)}}
+.debate-turn-actions{display:flex;justify-content:flex-start;margin-top:8px}
+.debate-turn-read{border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--brand-ink);padding:5px 10px;font:inherit;font-size:11px;cursor:pointer}
+.debate-turn-read[data-voice-state="loading"],.debate-turn-read[data-voice-state="playing"]{border-color:var(--brand-ring);background:var(--brand-soft)}
+.settings-toggle-row{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:14px 0;padding:14px;border:1px solid var(--line);border-radius:13px;background:var(--surface)}
+.settings-toggle-row>span{display:grid;gap:4px}
+.settings-toggle-row strong{font-size:13px}
+.settings-toggle-row small{font-size:11px;color:var(--muted);line-height:1.8}
+.settings-toggle-row input{width:22px;height:22px;accent-color:var(--brand);flex:none}
+@media(max-width:520px){
+  .dp-history-item{align-items:flex-start;flex-direction:column}
+  .dp-history-actions{align-self:flex-end}
+  .assistant-history-btn{padding:6px 9px;font-size:11px}
+}
+@media(prefers-reduced-motion:reduce){.debate-typing-dots i{animation:none;opacity:.7}}
