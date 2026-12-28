@@ -213,6 +213,10 @@
     var initData = webApp && typeof webApp.initData === 'string' ? webApp.initData.trim() : '';
     if (initData) {
       await loginPrimary();
+      if (!currentUser) {
+        dialog.hidden = false;
+        fallback.hidden = !(webApp && typeof webApp.requestContact === 'function');
+      }
     } else {
       setStatus(statusLine, 'برای ورود خودکار، دانش‌پژوه را از داخل برنامک ایتا باز کنید.', 'info');
       fallback.hidden = !(webApp && typeof webApp.requestContact === 'function');
