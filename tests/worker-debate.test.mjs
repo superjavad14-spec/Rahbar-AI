@@ -10,7 +10,7 @@ const reply = (data, status = 200) => new Response(JSON.stringify(data), {
   status,
   headers: { "Content-Type": "application/json" }
 });
-const handleDebate = new Function("reply", source.slice(start, end) + "\nreturn handleDebate;")(reply);
+const handleDebate = new Function("reply", "MODEL", source.slice(start, end) + "\nreturn handleDebate;")(reply, "gemini-3.1-flash-lite");
 const request = body => new Request("https://worker.test/api/debate/respond", {
   method: "POST",
   headers: { "Content-Type": "application/json" },
