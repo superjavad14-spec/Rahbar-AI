@@ -478,3 +478,8 @@ body.is-busy .ready-chip,body.is-busy .followup-btn{opacity:.5;pointer-events:no
 .answer-version-btn:not(:disabled):hover{background:var(--brand-soft)}
 .msg-assistant .msg-actions .act-regen{color:var(--brand-ink)}
 .msg-assistant .msg-actions .act-regen:hover{background:var(--brand-soft)}
+
+/* Final inline SVG fallback: shown only after five failed image attempts. */
+.dp-hero-art-fallback[hidden]{display:none!important}
+.dp-hero-art-fallback{width:min(100%,256px);height:270px;max-height:270px;margin:0 auto -8px;display:block;object-fit:contain;pointer-events:none;z-index:0}
+@media(max-width:560px){.dp-hero-art-fallback{width:min(82vw,213px);height:225px;max-height:225px;margin-bottom:-5px}}
