@@ -223,3 +223,36 @@ html[data-theme="dark"]:not([data-palette="green"]) .main-tab-indicator{backgrou
   .settings-menu-heading{align-items:flex-start;flex-direction:column;gap:2px}
   .settings-menu-intro{padding:13px 14px}
 }
+
+/* Palette-complete home surfaces: remove the previous hard-coded green treatment. */
+html[data-palette="gray"] .home-intro::before{background:radial-gradient(ellipse at 50% 43%,rgba(90,90,90,.16),rgba(90,90,90,.055) 42%,transparent 72%)}
+html[data-palette="gray"] .dp-hero-art{filter:drop-shadow(0 14px 28px rgba(0,0,0,.13))}
+html[data-palette="gray"] .home-assistants{border-color:rgba(70,70,70,.2);background:linear-gradient(145deg,rgba(255,255,255,.72),rgba(220,220,220,.4));box-shadow:0 18px 55px rgba(0,0,0,.07),inset 0 1px 0 rgba(255,255,255,.7)}
+html[data-palette="gray"] .assistant-card{background:rgba(255,255,255,.78);border-color:rgba(65,65,65,.17);box-shadow:0 5px 18px rgba(0,0,0,.045)}
+html[data-palette="gray"] .assistant-card.is-active{border-color:rgba(45,45,45,.4)}
+html[data-theme="dark"][data-palette="gray"] .home-assistants{background:linear-gradient(145deg,rgba(42,42,42,.86),rgba(22,22,22,.78));border-color:rgba(210,210,210,.2)}
+html[data-theme="dark"][data-palette="gray"] .assistant-card{background:rgba(28,28,28,.82);border-color:rgba(220,220,220,.14)}
+html[data-theme="dark"][data-palette="gray"] .assistant-card.is-active{border-color:rgba(220,220,220,.36)}
+
+html[data-palette="cream"] .home-intro::before{background:radial-gradient(ellipse at 50% 43%,rgba(190,151,91,.2),rgba(190,151,91,.07) 42%,transparent 72%)}
+html[data-palette="cream"] .dp-hero-art{filter:drop-shadow(0 14px 28px rgba(119,85,42,.16))}
+html[data-palette="cream"] .home-assistants{border-color:rgba(146,112,74,.24);background:linear-gradient(145deg,rgba(255,252,244,.82),rgba(239,226,202,.52));box-shadow:0 18px 55px rgba(83,61,34,.09),inset 0 1px 0 rgba(255,255,255,.7)}
+html[data-palette="cream"] .assistant-card{background:rgba(255,253,247,.82);border-color:rgba(146,112,74,.2);box-shadow:0 5px 18px rgba(83,61,34,.06)}
+html[data-palette="cream"] .assistant-card.is-active{border-color:rgba(146,112,74,.48)}
+html[data-theme="dark"][data-palette="cream"] .home-assistants{background:linear-gradient(145deg,rgba(66,51,33,.88),rgba(37,29,20,.8));border-color:rgba(197,164,118,.24)}
+html[data-theme="dark"][data-palette="cream"] .assistant-card{background:rgba(49,39,27,.84);border-color:rgba(197,164,118,.17)}
+html[data-theme="dark"][data-palette="cream"] .assistant-card.is-active{border-color:rgba(214,173,112,.48)}
+
+html[data-palette="turquoise"] .home-intro::before{background:radial-gradient(ellipse at 50% 43%,rgba(24,166,173,.19),rgba(24,166,173,.06) 42%,transparent 72%)}
+html[data-palette="turquoise"] .dp-hero-art{filter:drop-shadow(0 14px 28px rgba(8,125,133,.16))}
+html[data-palette="turquoise"] .home-assistants{border-color:rgba(8,125,133,.22);background:linear-gradient(145deg,rgba(255,255,255,.76),rgba(207,239,235,.48));box-shadow:0 18px 55px rgba(8,90,95,.08),inset 0 1px 0 rgba(255,255,255,.7)}
+html[data-palette="turquoise"] .assistant-card{background:rgba(252,255,255,.82);border-color:rgba(8,125,133,.18);box-shadow:0 5px 18px rgba(8,90,95,.05)}
+html[data-palette="turquoise"] .assistant-card.is-active{border-color:rgba(8,125,133,.46)}
+html[data-theme="dark"][data-palette="turquoise"] .home-assistants{background:linear-gradient(145deg,rgba(19,61,62,.86),rgba(12,35,36,.8));border-color:rgba(93,211,208,.22)}
+html[data-theme="dark"][data-palette="turquoise"] .assistant-card{background:rgba(17,43,44,.84);border-color:rgba(93,211,208,.16)}
+html[data-theme="dark"][data-palette="turquoise"] .assistant-card.is-active{border-color:rgba(93,211,208,.42)}
+
+/* Keep controls and icons on the selected palette in both color modes. */
+html[data-palette="gray"] .send-btn,html[data-palette="gray"] .main-tab-indicator,html[data-palette="gray"] .hero-mark{background:linear-gradient(135deg,#555,#242424)}
+html[data-palette="cream"] .send-btn,html[data-palette="cream"] .main-tab-indicator,html[data-palette="cream"] .hero-mark{background:linear-gradient(135deg,#c7a477,#8d6942)}
+html[data-palette="turquoise"] .send-btn,html[data-palette="turquoise"] .main-tab-indicator,html[data-palette="turquoise"] .hero-mark{background:linear-gradient(135deg,#20aeb1,#086b73)}
