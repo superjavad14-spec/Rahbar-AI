@@ -1034,7 +1034,7 @@ function normalizeRefs(refs) {
     } else if (item && typeof item === 'object') {
       title = item.title || item.document_title || item.doc_title || item.name || item.document || item.source || '';
       type = item.type || item.kind || '';
-      url = safeReferenceUrl(item.url || item.link || '', state.activeAssistant === 'leader-martyr' || state.activeAssistant === 'emam');
+      url = safeReferenceUrl(item.url || item.link || '', state.activeAssistant === 'leader-martyr');
     }
     title = String(title || '').replace(/\s+/g, ' ').trim();
     if (!title) return;
@@ -1438,7 +1438,7 @@ function showAssistantView(assistantId) {
   if (dom.martyrTag) dom.martyrTag.hidden = !isMartyr;
   if (dom.heroMission) dom.heroMission.textContent = isMartyr
     ? 'دستیار پژوهشی مستقل با جست‌وجوی زنده در آرشیو رسمی khamenei.ir؛ پاسخ‌ها فقط بر پایه صفحات رسمی و قابل بررسی ارائه می‌شوند.'
-    : isEmam ? 'دستیار پژوهشی با جست‌وجوی زنده در آرشیو رسمی emam.com؛ پاسخ‌ها بر پایه صفحات بازیابی‌شده و قابل بررسی ارائه می‌شوند.'
+    : isEmam ? 'دستیار پژوهشی بر پایه متن صحیفه نور، جلدهای ۱ تا ۲۲؛ پاسخ‌ها با استناد به بخش‌های بازیابی‌شده ارائه می‌شوند.'
     : isNahj ? 'پژوهش در متن عربی و ترجمه فارسی نهج‌البلاغه با استفاده از شرح‌ها برای فهم بهتر؛ ارجاع پاسخ‌ها فقط به خطبه، نامه یا حکمت متن اصلی است.'
     : 'دستیار پژوهشی فارسی برای گفت‌وگو بر پایه منابع گردآوری‌شده؛ پاسخ‌ها مستند به همان اسناد ارائه می‌شوند.';
   if (dom.readyGrid) {
