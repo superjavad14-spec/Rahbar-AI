@@ -426,7 +426,7 @@ async function discoverKhameneiUrls(question) {
       .replace(/\s/ig, "+").replace(/\//ig, "").replace(/\+\+/ig, "+");
     if (value.length < 2) return { urls:[] };
 
-    const path = "/search/" + encodeURI(value) + "/service=" + service + ",type=" + type + ",date=all,mode=compound,sort=relation,page=1";
+    const path = "/search/" + encodeURIComponent(value) + "/service=" + service + ",type=" + type + ",date=all,mode=compound,sort=relation,page=1";
     const searchUrl = officialKhameneiUrl("https://farsi.khamenei.ir" + path);
     if (!searchUrl) return { urls:[] };
     let current = searchUrl;
