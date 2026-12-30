@@ -23,6 +23,7 @@ const CONFIG = {
   WAITING_INTERVAL_MS: 3000,  // چرخش جمله‌های انتظار
   MAX_INPUT_HEIGHT: 168,
   THEME_KEY: 'rahbar-theme',
+  PALETTE_KEY: 'dp-color-palette',
 };
 
 const MSG = {
@@ -131,26 +132,79 @@ const dom = {
 };
 
 /* ════════════════════════════════════════════════════════════════
-   مدیریت تم (روشن / تاریک)
+   مدیریت تم: چهار رنگ‌بندی + حالت روشن / تاریک
    ════════════════════════════════════════════════════════════════ */
+const PALETTE_META_COLORS = {
+  green: { light: '#f6f7f5', dark: '#0f1513' },
+  gray: { light: '#f3f3f1', dark: '#101010' },
+  cream: { light: '#faf6ed', dark: '#211d17' },
+  turquoise: { light: '#f0f8f7', dark: '#0b1a1b' },
+};
+const TREE_PALETTE_ASSETS = {
+  green: { animated: './assets/knowledge-tree-green.svg', static: './assets/knowledge-tree-green-static.svg' },
+  gray: { animated: './assets/knowledge-tree-charcoal.svg', static: './assets/knowledge-tree-charcoal-static.svg' },
+  cream: { animated: './assets/knowledge-tree-cream.svg', static: './assets/knowledge-tree-cream-static.svg' },
+  turquoise: { animated: './assets/knowledge-tree-turquoise.svg', static: './assets/knowledge-tree-turquoise-static.svg' },
+};
+
 function currentTheme() {
   return document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
 }
 
+function currentPalette() {
+  const stored = document.documentElement.getAttribute('data-palette') || '';
+  if (Object.prototype.hasOwnProperty.call(PALETTE_META_COLORS, stored)) return stored;
+  try {
+    const saved = localStorage.getItem(CONFIG.PALETTE_KEY);
+    if (Object.prototype.hasOwnProperty.call(PALETTE_META_COLORS, saved)) return saved;
+  } catch (e) { /* storage may be unavailable */ }
+  return 'green';
+}
+
+function syncMetaThemeColor() {
+  const color = PALETTE_META_COLORS[currentPalette()][currentTheme()];
+  if (dom.metaThemeColor) dom.metaThemeColor.setAttribute('content', color);
+}
+
+function updateHeroTreePalette(palette) {
+  const tree = $('dp-hero-art');
+  const assets = TREE_PALETTE_ASSETS[palette];
+  if (!tree || !assets) return;
+  tree.dataset.animatedSrc = assets.animated;
+  tree.dataset.staticSrc = assets.static;
+  const isStatic = tree.getAttribute('aria-pressed') === 'true';
+  tree.src = isStatic ? assets.static : assets.animated;
+}
+
 function applyTheme(theme) {
-  document.documentElement.setAttribute('data-theme', theme);
-  try { localStorage.setItem(CONFIG.THEME_KEY, theme); } catch (e) { /* بی‌ضرر */ }
-  if (dom.metaThemeColor) {
-    dom.metaThemeColor.setAttribute('content', theme === 'dark' ? '#0f1513' : '#f6f7f5');
+  const normalized = theme === 'dark' ? 'dark' : 'light';
+  document.documentElement.setAttribute('data-theme', normalized);
+  try { localStorage.setItem(CONFIG.THEME_KEY, normalized); } catch (e) { /* storage may be unavailable */ }
+  syncMetaThemeColor();
+  if (dom.themeToggle) {
+    const label = normalized === 'dark' ? 'تغییر به حالت روشن' : 'تغییر به حالت تاریک';
+    dom.themeToggle.setAttribute('aria-label', label);
+    dom.themeToggle.title = label;
   }
-  dom.themeToggle.setAttribute('aria-label', theme === 'dark' ? 'تغییر به حالت روشن' : 'تغییر به حالت تاریک');
+}
+
+function applyPalette(palette) {
+  const normalized = Object.prototype.hasOwnProperty.call(PALETTE_META_COLORS, palette) ? palette : 'green';
+  document.documentElement.setAttribute('data-palette', normalized);
+  try { localStorage.setItem(CONFIG.PALETTE_KEY, normalized); } catch (e) { /* storage may be unavailable */ }
+  syncMetaThemeColor();
+  updateHeroTreePalette(normalized);
+  return normalized;
 }
 
 dom.themeToggle.addEventListener('click', () => {
   applyTheme(currentTheme() === 'dark' ? 'light' : 'dark');
 });
 
+window.DaneshPajouhTheme = Object.freeze({ currentTheme, currentPalette, applyTheme, applyPalette });
+
 applyTheme(currentTheme());
+applyPalette(currentPalette());
 
 /* ════════════════════════════════════════════════════════════════
    رندر Markdown (با پالایش امنیتی)
