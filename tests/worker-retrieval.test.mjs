@@ -27,6 +27,11 @@ test("rejects a quotation assembled from matching words in a different order", (
   assert.equal(runtime.validQuote(fabricated, sourceText), false);
 });
 
+test("model evidence instructions require a sufficiently long continuous quotation", () => {
+  assert.match(source, /دست\u200cکم ۲۸ نویسه/);
+  assert.match(source, /به\u200cصورت پیوسته و عیناً/);
+});
+
 test("rejects short or unsupported quotations", () => {
   assert.equal(runtime.validQuote("وحدت ملی", "وحدت ملی مهم است."), false);
   assert.equal(runtime.validQuote("عدالت اجتماعی و اقتصادی در اولویت است.", "متن دیگری درباره اقتصاد."), false);
