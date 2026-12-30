@@ -171,12 +171,43 @@ function updateHeroTreePalette(palette) {
   const tree = $('dp-hero-art');
   const assets = TREE_PALETTE_ASSETS[palette] || TREE_PALETTE_ASSETS.green;
   if (!tree || !assets) return;
+
+  // Keep the current image visible until the replacement is fully decoded.
+  // This prevents a blank frame and layout jump while switching palettes.
+  const isStatic = tree.getAttribute('aria-pressed') === 'true';
+  const nextSrc = isStatic ? assets.static : assets.animated;
   tree.dataset.palette = palette;
   tree.dataset.animatedSrc = assets.animated;
   tree.dataset.staticSrc = assets.static;
   tree.dataset.fallbackTried = '';
-  const isStatic = tree.getAttribute('aria-pressed') === 'true';
-  tree.src = isStatic ? assets.static : assets.animated;
+  tree.dataset.pendingPaletteSrc = nextSrc;
+
+  const currentSrc = tree.getAttribute('src') || '';
+  if (currentSrc === nextSrc || tree.src.endsWith(nextSrc.replace(/^\.\//, '/'))) {
+    delete tree.dataset.pendingPaletteSrc;
+    return;
+  }
+
+  const preload = new Image();
+  preload.decoding = 'async';
+  preload.onload = () => {
+    if (tree.dataset.pendingPaletteSrc !== nextSrc) return;
+    const commit = () => {
+      if (tree.dataset.pendingPaletteSrc !== nextSrc) return;
+      tree.src = nextSrc;
+      delete tree.dataset.pendingPaletteSrc;
+    };
+    if (typeof preload.decode === 'function') preload.decode().then(commit).catch(commit);
+    else commit();
+  };
+  preload.onerror = () => {
+    if (tree.dataset.pendingPaletteSrc === nextSrc) {
+      delete tree.dataset.pendingPaletteSrc;
+      tree.dataset.fallbackTried = '';
+      tree.src = assets.static;
+    }
+  };
+  preload.src = nextSrc;
 }
 function installHeroTreeFallback() {
   const tree = $('dp-hero-art');
