@@ -410,6 +410,7 @@ function renderAssistantBody(msg) {
     renderAnswerInto(md, msg.content);
     body.appendChild(md);
 
+    if (msg.versions && msg.versions.length > 1) body.appendChild(buildAnswerVersionNav(msg));
     if (msg.refs && msg.refs.length) body.appendChild(buildRefsSection(msg));
     if (msg.followups && msg.followups.length) body.appendChild(buildFollowupsSection(msg));
     body.appendChild(buildAssistantActions(msg));
@@ -465,6 +466,56 @@ function startWaitingRotation(msg) {
 
 function stopWaitingRotation() {
   if (state.waitTimer) { clearInterval(state.waitTimer); state.waitTimer = null; }
+}
+
+/* ── پیمایش میان نسخه‌های پاسخ ── */
+function answerSnapshot(msg) {
+  return {
+    content: msg.content || '',
+    refs: Array.isArray(msg.refs) ? msg.refs.slice() : [],
+    qtype: msg.qtype || null,
+    followups: Array.isArray(msg.followups) ? msg.followups.slice() : [],
+    model: msg.model || null,
+  };
+}
+
+function buildAnswerVersionNav(msg) {
+  const versions = msg.versions || [];
+  const total = versions.length;
+  const current = Math.max(0, Math.min(msg.currentVersion || 0, total - 1));
+  const nav = el('div', 'answer-version-nav');
+  const label = el('span', 'answer-version-label',
+    'پاسخ ' + toPersianDigits(current + 1) + ' از ' + toPersianDigits(total));
+  const controls = el('div', 'answer-version-controls');
+  const prev = el('button', 'answer-version-btn', '‹');
+  prev.type = 'button';
+  prev.title = 'پاسخ قبلی';
+  prev.setAttribute('aria-label', 'نمایش پاسخ قبلی');
+  prev.disabled = current <= 0;
+  prev.addEventListener('click', () => showAnswerVersion(msg, current - 1));
+  const count = el('span', 'answer-version-count', toPersianDigits(current + 1) + '/' + toPersianDigits(total));
+  const next = el('button', 'answer-version-btn', '›');
+  next.type = 'button';
+  next.title = 'پاسخ بعدی';
+  next.setAttribute('aria-label', 'نمایش پاسخ بعدی');
+  next.disabled = current >= total - 1;
+  next.addEventListener('click', () => showAnswerVersion(msg, current + 1));
+  controls.append(prev, count, next);
+  nav.append(label, controls);
+  return nav;
+}
+
+function showAnswerVersion(msg, index) {
+  if (state.busy || !msg.versions || index < 0 || index >= msg.versions.length) return;
+  const version = msg.versions[index];
+  msg.currentVersion = index;
+  msg.content = version.content;
+  msg.refs = version.refs.slice();
+  msg.qtype = version.qtype;
+  msg.followups = version.followups.slice();
+  msg.model = version.model;
+  msg.feedback = null;
+  rebuildAssistantNode(msg);
 }
 
 /* ── بخش منابع (جمع‌شونده) ── */
@@ -579,7 +630,15 @@ function buildAssistantActions(msg) {
       else toast('error', 'قابلیت اشتراک‌گذاری بارگذاری نشده است.');
     });
 
-    actions.append(copyBtn, upBtn, downBtn, readBtn, shareBtn);
+    const regenBtn = el('button', 'act act-regen act-icon-only', ICONS.refresh);
+    regenBtn.type = 'button';
+    regenBtn.setAttribute('aria-label', 'تولید مجدد پاسخ');
+    regenBtn.title = 'تولید مجدد پاسخ';
+    regenBtn.addEventListener('click', () => {
+      if (!state.busy) regenerateMessage(msg);
+    });
+
+    actions.append(copyBtn, upBtn, downBtn, readBtn, shareBtn, regenBtn);
   } else {
     /* در پیام‌های ناموفق، امکان تلاش دوباره حفظ می‌شود. */
     const regenBtn = el('button', 'act act-regen act-icon-only', ICONS.refresh);
@@ -858,6 +917,12 @@ async function runAssistantTurn(assistantMsg, question, historyBase) {
     assistantMsg.refs = normalizeRefs(data.references);
     assistantMsg.qtype = mapQuestionType(data.question_type);
     assistantMsg.followups = normalizeFollowups(data.follow_up_questions);
+    if (assistantMsg._generatingVariant) {
+      assistantMsg.versions = assistantMsg.versions || [];
+      assistantMsg.versions.push(answerSnapshot(assistantMsg));
+      assistantMsg.currentVersion = assistantMsg.versions.length - 1;
+      assistantMsg._generatingVariant = false;
+    }
 
     rebuildAssistantNode(assistantMsg);
   } catch (err) {
@@ -1035,6 +1100,17 @@ function regenerateMessage(targetMsg) {
   if (qIdx < 0) return;
   const question = state.messages[qIdx].content;
 
+  if (!Array.isArray(targetMsg.versions)) {
+    targetMsg.versions = [answerSnapshot(targetMsg)];
+    targetMsg.currentVersion = 0;
+  } else if (targetMsg.status === 'complete' && targetMsg.content) {
+    const current = targetMsg.currentVersion || 0;
+    if (!targetMsg.versions[current] || targetMsg.versions[current].content !== targetMsg.content) {
+      targetMsg.versions.splice(current + 1, 0, answerSnapshot(targetMsg));
+      targetMsg.currentVersion = current + 1;
+    }
+  }
+  targetMsg._generatingVariant = true;
   targetMsg.status = 'pending';
   targetMsg.content = null;
   targetMsg.refs = [];
