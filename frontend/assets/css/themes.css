@@ -144,9 +144,12 @@ html[data-theme="dark"]:not([data-palette="green"]) .main-tab-indicator{backgrou
 
 
 /* Header controls: compact connection light beside the brand and a gear on all app views. */
+.brand-wrap{display:flex;align-items:center;gap:8px;direction:rtl;flex:none}
+.brand-name-row{display:inline-flex;align-items:center;gap:7px;direction:rtl}
+
 .brand{gap:8px}
 .brand-name-row{display:inline-flex;align-items:center;gap:7px;direction:rtl}
-.brand .service-status{
+.brand-wrap .service-status{
   display:grid!important;
   place-items:center;
   width:16px;
@@ -160,11 +163,11 @@ html[data-theme="dark"]:not([data-palette="green"]) .main-tab-indicator{backgrou
   box-shadow:none;
   color:var(--muted);
 }
-.brand .service-status:hover{background:transparent}
+.brand-wrap .service-status:hover{background:transparent}
 .brand .health-dot{width:9px;height:9px;box-shadow:none}
-.brand .service-status[data-state=online] .health-dot{background:var(--ok);box-shadow:0 0 0 3px var(--brand-soft)}
-.brand .service-status[data-state=offline] .health-dot{background:var(--danger);box-shadow:0 0 0 3px var(--danger-soft)}
-.brand .service-status[data-state=checking] .health-dot{background:var(--muted);animation:pulse 1.2s ease-in-out infinite}
+.brand-wrap .service-status[data-state=online] .health-dot{background:var(--ok);box-shadow:0 0 0 3px var(--brand-soft)}
+.brand-wrap .service-status[data-state=offline] .health-dot{background:var(--danger);box-shadow:0 0 0 3px var(--danger-soft)}
+.brand-wrap .service-status[data-state=checking] .health-dot{background:var(--muted);animation:pulse 1.2s ease-in-out infinite}
 
 .app-shell:not([data-view="settings"]) .home-settings-trigger{
   display:grid!important;
