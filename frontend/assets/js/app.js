@@ -464,6 +464,14 @@ function buildAssistantActions(msg) {
       copyText(msg.content || '', copyBtn);
     });
     actions.appendChild(copyBtn);
+    const shareBtn = el('button', 'act act-share', '<span aria-hidden="true">↗</span><span>اشتراک‌گذاری</span>');
+    shareBtn.type = 'button';
+    shareBtn.setAttribute('aria-label', 'ساخت کارت اشتراک‌گذاری پاسخ');
+    shareBtn.addEventListener('click', () => {
+      if (window.DaneshShareCard) window.DaneshShareCard.open({ text: msg.content || '', title: state.assistantName || 'دستیار پژوهشی' });
+      else toast('error', 'قابلیت اشتراک‌گذاری بارگذاری نشده است.');
+    });
+    actions.appendChild(shareBtn);
   }
 
   const regenBtn = el('button', 'act act-regen', ICONS.refresh +
