@@ -80,7 +80,28 @@
                 <path d="M7.2 19.2h9.6"/>
               </svg>
             </div>
-            <img class="dp-hero-art" src="./assets/knowledge-tree-green.svg" alt="درخت دانایی" role="img" decoding="async">
+            <img class="dp-hero-art" id="dp-hero-art" src="./assets/knowledge-tree-green.svg" data-animated-src="./assets/knowledge-tree-green.svg" data-static-src="./assets/knowledge-tree-green-static.svg" alt="درخت دانایی؛ برای ثابت‌کردن یا پویاسازی کلیک کنید" role="button" tabindex="0" aria-pressed="false" aria-label="درخت دانایی؛ حالت متحرک، برای ثابت‌کردن کلیک کنید" title="برای ثابت‌کردن یا پویاسازی کلیک کنید" decoding="async">
+            <script>
+              (function () {
+                var tree = document.getElementById('dp-hero-art');
+                if (!tree) return;
+                function toggleTreeMotion() {
+                  var isStatic = tree.getAttribute('aria-pressed') !== 'true';
+                  tree.src = isStatic ? tree.dataset.staticSrc : tree.dataset.animatedSrc;
+                  tree.setAttribute('aria-pressed', String(isStatic));
+                  tree.setAttribute('aria-label', isStatic
+                    ? 'درخت دانایی؛ حالت ثابت، برای فعال‌کردن انیمیشن کلیک کنید'
+                    : 'درخت دانایی؛ حالت متحرک، برای ثابت‌کردن کلیک کنید');
+                }
+                tree.addEventListener('click', toggleTreeMotion);
+                tree.addEventListener('keydown', function (event) {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    toggleTreeMotion();
+                  }
+                });
+              })();
+            </script>
             <p class="home-eyebrow">سامانه دستیارهای پژوهشی</p>
             <h1 class="home-title" id="home-title">دانش‌پژوه</h1>
             <p class="home-welcome">به دانش‌پژوه خوش آمدید. دستیار پژوهشی موردنظر خود را انتخاب کنید و گفت‌وگو را آغاز کنید.</p>
