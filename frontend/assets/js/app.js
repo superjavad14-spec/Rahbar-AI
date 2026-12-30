@@ -169,12 +169,37 @@ function syncMetaThemeColor() {
 
 function updateHeroTreePalette(palette) {
   const tree = $('dp-hero-art');
-  const assets = TREE_PALETTE_ASSETS[palette];
+  const assets = TREE_PALETTE_ASSETS[palette] || TREE_PALETTE_ASSETS.green;
   if (!tree || !assets) return;
+  tree.dataset.palette = palette;
   tree.dataset.animatedSrc = assets.animated;
   tree.dataset.staticSrc = assets.static;
+  tree.dataset.fallbackTried = '';
   const isStatic = tree.getAttribute('aria-pressed') === 'true';
   tree.src = isStatic ? assets.static : assets.animated;
+}
+function installHeroTreeFallback() {
+  const tree = $('dp-hero-art');
+  if (!tree || tree.dataset.fallbackInstalled === 'true') return;
+  tree.dataset.fallbackInstalled = 'true';
+  tree.addEventListener('error', () => {
+    const palette = tree.dataset.palette || currentPalette();
+    const assets = TREE_PALETTE_ASSETS[palette] || TREE_PALETTE_ASSETS.green;
+    const isStatic = tree.getAttribute('aria-pressed') === 'true';
+    const current = tree.getAttribute('src') || '';
+    if (current !== assets.static && tree.dataset.fallbackTried !== 'static') {
+      tree.dataset.fallbackTried = 'static';
+      tree.src = assets.static;
+      return;
+    }
+    if (palette !== 'green' && current !== TREE_PALETTE_ASSETS.green.static) {
+      tree.dataset.fallbackTried = 'green';
+      tree.src = TREE_PALETTE_ASSETS.green.static;
+      return;
+    }
+    tree.removeAttribute('src');
+    tree.alt = 'تصویر درخت دانایی در دسترس نیست';
+  });
 }
 
 function applyTheme(theme) {
@@ -195,6 +220,7 @@ function applyPalette(palette) {
   try { localStorage.setItem(CONFIG.PALETTE_KEY, normalized); } catch (e) { /* storage may be unavailable */ }
   syncMetaThemeColor();
   updateHeroTreePalette(normalized);
+  installHeroTreeFallback();
   return normalized;
 }
 
@@ -205,6 +231,7 @@ dom.themeToggle.addEventListener('click', () => {
 window.DaneshPajouhTheme = Object.freeze({ currentTheme, currentPalette, applyTheme, applyPalette });
 
 applyTheme(currentTheme());
+installHeroTreeFallback();
 applyPalette(currentPalette());
 
 /* ════════════════════════════════════════════════════════════════
