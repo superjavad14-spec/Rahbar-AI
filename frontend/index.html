@@ -87,6 +87,12 @@
               </svg>
             </div>
             <img class="dp-hero-art" id="dp-hero-art" src="./assets/knowledge-tree-green.svg" data-animated-src="./assets/knowledge-tree-green.svg" data-static-src="./assets/knowledge-tree-green-static.svg" alt="درخت دانایی؛ برای ثابت‌کردن یا پویاسازی کلیک کنید" role="button" tabindex="0" aria-pressed="false" aria-label="درخت دانایی؛ حالت متحرک، برای ثابت‌کردن کلیک کنید" title="برای ثابت‌کردن یا پویاسازی کلیک کنید" decoding="async">
+            <svg class="dp-hero-art dp-hero-art-fallback" id="dp-hero-art-fallback" hidden viewBox="0 0 360 300" role="img" aria-label="تصویر ساده جایگزین درخت دانایی" xmlns="http://www.w3.org/2000/svg">
+<defs><radialGradient id="dp-tree-aura"><stop stop-color="#55e8c1" stop-opacity=".28"/><stop offset="1" stop-color="#55e8c1" stop-opacity="0"/></radialGradient><linearGradient id="dp-tree-trunk" x1="180" y1="65" x2="180" y2="270" gradientUnits="userSpaceOnUse"><stop stop-color="#8fffe0"/><stop offset=".48" stop-color="#28b993"/><stop offset="1" stop-color="#17694f"/></linearGradient><linearGradient id="dp-tree-leaf" x1="80" y1="35" x2="285" y2="210" gradientUnits="userSpaceOnUse"><stop stop-color="#b9fff0"/><stop offset=".5" stop-color="#37d4ae"/><stop offset="1" stop-color="#187a5c"/></linearGradient><filter id="dp-tree-glow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="5" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+<ellipse cx="180" cy="158" rx="150" ry="130" fill="url(#dp-tree-aura)"/><g fill="none" stroke="#38c9a2" stroke-linecap="round" stroke-linejoin="round" opacity=".22"><path d="M25 255H335"/><path d="M55 265H305"/><path d="M180 24V268" stroke-dasharray="2 9"/></g>
+<g fill="none" stroke="url(#dp-tree-trunk)" stroke-linecap="round" stroke-linejoin="round" filter="url(#dp-tree-glow)"><path d="M180 258C178 220 181 188 180 153C179 119 180 91 180 58" stroke-width="9"/><path d="M180 177C153 151 126 128 91 111M180 151C207 126 232 103 267 88M180 120C160 95 145 75 132 48M180 101C198 78 212 58 225 37" stroke-width="6"/><path d="M137 143L112 139M223 119L248 119M151 91L128 83M210 78L235 70" stroke-width="3"/></g>
+<g fill="url(#dp-tree-leaf)" stroke="#a5ffeb" stroke-opacity=".72" stroke-width="1.2"><path d="M91 111L65 98 72 69 96 54 119 69 121 96Z"/><path d="M267 88L245 61 259 36 286 31 304 53 294 79Z"/><path d="M132 48L111 34 117 12 139 5 157 22 151 43Z"/><path d="M225 37L210 17 222 0 244 5 253 25 241 42Z"/><path d="M180 58L160 43 165 20 183 11 202 27 199 49Z"/><path d="M112 139L89 128 93 106 113 96 132 111 130 132Z"/><path d="M248 119L231 100 243 81 265 83 277 103 266 121Z"/><path d="M150 91L132 75 140 54 161 51 174 70 166 89Z"/><path d="M210 78L202 57 219 42 239 49 243 70 228 84Z"/></g>
+<g fill="#d5fff5" filter="url(#dp-tree-glow)"><circle class="dp-tree-pulse" cx="72" cy="69" r="3"/><circle class="dp-tree-pulse" cx="286" cy="31" r="3.2"/><circle class="dp-tree-pulse" cx="139" cy="5" r="2.8"/><circle class="dp-tree-pulse" cx="244" cy="5" r="2.8"/><circle class="dp-tree-pulse" cx="183" cy="11" r="3.4"/></g><path d="M145 260Q180 246 215 260" fill="none" stroke="#42d7ad" stroke-width="2.5" stroke-linecap="round" opacity=".75"/></svg>
             <script>
               (function () {
                 var tree = document.getElementById('dp-hero-art');
@@ -102,18 +108,7 @@
                 tree.dataset.animatedSrc = selectedAssets[0];
                 tree.dataset.staticSrc = selectedAssets[1];
                 tree.dataset.palette = palette;
-                tree.src = selectedAssets[0];
-                tree.addEventListener('error', function () {
-                  var fallback = tree.dataset.staticSrc;
-                  if (fallback && tree.dataset.inlineFallbackTried !== 'true' && tree.getAttribute('src') !== fallback) {
-                    tree.dataset.inlineFallbackTried = 'true';
-                    tree.src = fallback;
-                  } else {
-                    tree.removeAttribute('src');
-                    tree.alt = 'تصویر درخت دانایی در دسترس نیست';
-                  }
-                });
-                function toggleTreeMotion() {
+                                function toggleTreeMotion() {
                   var isStatic = tree.getAttribute('aria-pressed') !== 'true';
                   tree.src = isStatic ? tree.dataset.staticSrc : tree.dataset.animatedSrc;
                   tree.setAttribute('aria-pressed', String(isStatic));
