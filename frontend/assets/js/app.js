@@ -167,67 +167,74 @@ function syncMetaThemeColor() {
   if (dom.metaThemeColor) dom.metaThemeColor.setAttribute('content', color);
 }
 
-function updateHeroTreePalette(palette) {
+function showHeroTreeFallback() {
   const tree = $('dp-hero-art');
-  const assets = TREE_PALETTE_ASSETS[palette] || TREE_PALETTE_ASSETS.green;
-  if (!tree || !assets) return;
-
-  // Keep the current image visible until the replacement is fully decoded.
-  // This prevents a blank frame and layout jump while switching palettes.
-  const isStatic = tree.getAttribute('aria-pressed') === 'true';
-  const nextSrc = isStatic ? assets.static : assets.animated;
-  tree.dataset.palette = palette;
-  tree.dataset.animatedSrc = assets.animated;
-  tree.dataset.staticSrc = assets.static;
-  tree.dataset.fallbackTried = '';
-  tree.dataset.pendingPaletteSrc = nextSrc;
-
-  const currentSrc = tree.getAttribute('src') || '';
-  if (currentSrc === nextSrc || tree.src.endsWith(nextSrc.replace(/^\.\//, '/'))) {
-    delete tree.dataset.pendingPaletteSrc;
-    return;
-  }
-
+  const fallback = $('dp-hero-art-fallback');
+  if (tree) { tree.hidden = true; tree.removeAttribute('src'); tree.dataset.pendingPaletteSrc = ''; }
+  if (fallback) fallback.hidden = false;
+}
+function hideHeroTreeFallback() {
+  const tree = $('dp-hero-art');
+  const fallback = $('dp-hero-art-fallback');
+  if (fallback) fallback.hidden = true;
+  if (tree) tree.hidden = false;
+}
+function loadHeroTreeSource(src, palette, attempt = 1) {
+  const tree = $('dp-hero-art');
+  if (!tree) return;
+  const requestId = String(Date.now()) + '-' + palette + '-' + src;
+  tree.dataset.pendingPaletteSrc = requestId;
+  tree.dataset.retryCount = String(attempt);
   const preload = new Image();
   preload.decoding = 'async';
   preload.onload = () => {
-    if (tree.dataset.pendingPaletteSrc !== nextSrc) return;
+    if (tree.dataset.pendingPaletteSrc !== requestId) return;
     const commit = () => {
-      if (tree.dataset.pendingPaletteSrc !== nextSrc) return;
-      tree.src = nextSrc;
-      delete tree.dataset.pendingPaletteSrc;
+      if (tree.dataset.pendingPaletteSrc !== requestId) return;
+      hideHeroTreeFallback();
+      tree.src = src;
+      tree.dataset.loadedPaletteSrc = src;
+      tree.dataset.pendingPaletteSrc = '';
     };
     if (typeof preload.decode === 'function') preload.decode().then(commit).catch(commit);
     else commit();
   };
   preload.onerror = () => {
-    if (tree.dataset.pendingPaletteSrc === nextSrc) {
-      delete tree.dataset.pendingPaletteSrc;
-      tree.dataset.fallbackTried = '';
-      tree.src = assets.static;
+    if (tree.dataset.pendingPaletteSrc !== requestId) return;
+    if (attempt < 5) {
+      window.setTimeout(() => {
+        if (tree.dataset.pendingPaletteSrc === requestId) loadHeroTreeSource(src, palette, attempt + 1);
+      }, 250 * attempt);
+    } else {
+      tree.dataset.pendingPaletteSrc = '';
+      showHeroTreeFallback();
     }
   };
-  preload.src = nextSrc;
+  const separator = src.includes('?') ? '&' : '?';
+  preload.src = src + separator + 'dp-retry=' + attempt + '-' + Date.now();
+}
+function updateHeroTreePalette(palette) {
+  const tree = $('dp-hero-art');
+  const assets = TREE_PALETTE_ASSETS[palette] || TREE_PALETTE_ASSETS.green;
+  if (!tree || !assets) return;
+  const nextSrc = tree.getAttribute('aria-pressed') === 'true' ? assets.static : assets.animated;
+  tree.dataset.palette = palette;
+  tree.dataset.animatedSrc = assets.animated;
+  tree.dataset.staticSrc = assets.static;
+  tree.dataset.fallbackTried = '';
+  if (tree.dataset.loadedPaletteSrc === nextSrc && !tree.hidden) return;
+  loadHeroTreeSource(nextSrc, palette, 1);
 }
 function installHeroTreeFallback() {
   const tree = $('dp-hero-art');
   if (!tree || tree.dataset.fallbackInstalled === 'true') return;
   tree.dataset.fallbackInstalled = 'true';
   tree.addEventListener('error', () => {
+    if (tree.dataset.pendingPaletteSrc) return;
     const palette = tree.dataset.palette || currentPalette();
     const assets = TREE_PALETTE_ASSETS[palette] || TREE_PALETTE_ASSETS.green;
-    const isStatic = tree.getAttribute('aria-pressed') === 'true';
-    const current = tree.getAttribute('src') || '';
-    if (current !== assets.static && tree.dataset.fallbackTried !== 'static') {
-      tree.dataset.fallbackTried = 'static';
-      tree.src = assets.static;
-      return;
-    }
-    // Never substitute the green tree for another selected palette.
-    // If both assets for this palette fail, show an explicit unavailable state
-    // rather than silently displaying artwork from the wrong color scheme.
-    tree.removeAttribute('src');
-    tree.alt = 'تصویر درخت دانایی برای این تم در دسترس نیست';
+    const src = tree.getAttribute('src') || (tree.getAttribute('aria-pressed') === 'true' ? assets.static : assets.animated);
+    loadHeroTreeSource(src, palette, 1);
   });
 }
 
