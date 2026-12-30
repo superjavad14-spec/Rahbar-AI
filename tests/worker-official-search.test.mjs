@@ -138,8 +138,8 @@ test("bounds the official multi-query discovery operation and each HTTP request"
 
 test("encodes reserved URL delimiters in official search terms", () => {
   const functionSource = source.slice(discoveryStart, discoveryEnd);
-  assert.match(functionSource, /encodeURIComponent\\(value\\)/);
-  assert.doesNotMatch(functionSource, /encodeURI\\(value\\)/);
+  assert.ok(functionSource.includes("encodeURIComponent(value)"));
+  assert.ok(!functionSource.includes("encodeURI(value)"));
 });
 
 test("keeps all official search targets on the official khamenei.ir domain", () => {
