@@ -418,3 +418,26 @@ body.is-busy .ready-chip,body.is-busy .followup-btn{opacity:.5;pointer-events:no
 /* تعامل‌پذیری درخت دانایی: تغییر حالت انیمیشن با کلیک */
 .dp-hero-art[role="button"]{pointer-events:auto;cursor:pointer;touch-action:manipulation}
 .dp-hero-art[role="button"]:focus-visible{outline:2px solid var(--brand);outline-offset:7px;border-radius:12px}
+
+ 
+/* نوار آیکونی مینیمال عملیات زیر پاسخ دستیار */
+.msg-assistant .msg-actions{align-items:center;gap:5px;margin-top:10px}
+.msg-assistant .msg-actions .act-icon-only{
+  display:inline-flex;align-items:center;justify-content:center;
+  width:36px;height:36px;min-width:36px;padding:0;gap:0;flex:0 0 auto;
+  border:1px solid transparent;border-radius:11px;
+  color:var(--muted-strong);background:transparent;
+}
+.msg-assistant .msg-actions .act-icon-only svg{display:block;width:18px;height:18px}
+.msg-assistant .msg-actions .act-icon-only:hover,
+.msg-assistant .msg-actions .act-icon-only:focus-visible{
+  color:var(--brand-ink);background:var(--brand-soft);border-color:var(--brand-ring)
+}
+.msg-assistant .msg-actions .act-icon-only:focus-visible{outline:2px solid var(--brand-ring);outline-offset:2px}
+.msg-assistant .msg-actions .act-icon-only.is-active{color:var(--brand-ink);background:var(--brand-soft)}
+.msg-assistant .msg-actions .act-icon-only.is-down.is-active{color:var(--danger);background:var(--danger-soft)}
+.msg-assistant .msg-actions .act-icon-only.is-done{color:var(--ok)}
+@media(hover:none) and (pointer:coarse){
+  .msg-assistant .msg-actions .act-icon-only{width:42px;height:42px;min-width:42px}
+  .msg-assistant .msg-actions .act-icon-only svg{width:19px;height:19px}
+}
