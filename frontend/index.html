@@ -105,9 +105,9 @@
                 tree.src = selectedAssets[0];
                 tree.addEventListener('error', function () {
                   var fallback = tree.dataset.staticSrc;
-                  if (fallback && tree.getAttribute('src') !== fallback) {
+                  if (fallback && tree.dataset.inlineFallbackTried !== 'true' && tree.getAttribute('src') !== fallback) {
+                    tree.dataset.inlineFallbackTried = 'true';
                     tree.src = fallback;
-                    tree.dataset.staticSrc = '';
                   } else {
                     tree.removeAttribute('src');
                     tree.alt = 'تصویر درخت دانایی در دسترس نیست';
