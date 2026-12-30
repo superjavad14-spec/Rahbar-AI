@@ -116,3 +116,28 @@ html[data-theme="dark"]:not([data-palette="green"]) .account-profile-avatar{
   background:linear-gradient(135deg,var(--brand-2),var(--brand));
 }
 html[data-theme="dark"]:not([data-palette="green"]) .main-tab-indicator{background:linear-gradient(135deg,var(--brand-2),var(--brand))}
+
+
+/* Mobile assistant composer refinement: relocate controls and keep settings in the header. */
+@media(max-width:640px){
+  .app-shell:not([data-view="home"]) .home-settings-trigger{
+    display:inline-flex!important;
+    align-items:center;
+    justify-content:center;
+    flex:none;
+    width:36px;
+    height:36px;
+    min-width:36px;
+    padding:0;
+    margin-inline-start:2px;
+    border:1px solid var(--line);
+    border-radius:50%;
+    background:var(--surface);
+    color:var(--brand-ink);
+    box-shadow:none;
+  }
+  .app-shell:not([data-view="home"]) .home-settings-trigger svg{width:19px;height:19px}
+  .app-shell:not([data-view="home"]) .home-settings-trigger span{display:none}
+  .composer-actions{justify-content:flex-end}
+  .composer-dock{padding-bottom:calc(28px + var(--safe-b))}
+}
