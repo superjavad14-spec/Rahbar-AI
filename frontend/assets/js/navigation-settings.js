@@ -77,16 +77,30 @@
     if($('account-trigger')) $('account-trigger').hidden=true;
     if($('theme-toggle')) $('theme-toggle').hidden=route!=='/Setting/Theme';
     const back = '<button type="button" class="settings-back-inline" data-settings-back>بازگشت</button>';
-    const card=(icon,label,desc,path)=>'<button type="button" class="settings-item" data-route="'+path+'"><span class="settings-item-icon">'+icon+'</span><span class="settings-item-copy"><strong>'+label+'</strong><small>'+desc+'</small></span><span class="settings-chevron">‹</span></button>';
+    const menuCard=(icon,label,desc,path)=>'<button type="button" class="settings-item settings-menu-card" data-route="'+path+'"><span class="settings-item-icon" aria-hidden="true">'+icon+'</span><span class="settings-item-copy"><strong>'+label+'</strong><small>'+desc+'</small></span><span class="settings-chevron" aria-hidden="true">‹</span></button>';
+    const menuSection=(id,title,description,items)=>'<section class="settings-menu-section" aria-labelledby="'+id+'"><header class="settings-menu-heading"><h2 id="'+id+'">'+title+'</h2><p>'+description+'</p></header><div class="settings-menu-grid">'+items.join('')+'</div></section>';
     if(route==='/Setting') {
+      const accountIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg>';
+      const themeIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3v18M12 3a9 9 0 0 1 0 18"/></svg>';
+      const playbackIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4h4l5 4V6l-5 4H4z"/><path d="M17 9a5 5 0 0 1 0 6M19.5 6.5a9 9 0 0 1 0 11"/></svg>';
+      const planIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.8 20 7v5c0 4.5-3.1 7.7-8 9.2C7.1 19.7 4 16.5 4 12V7z"/><path d="M8 12h8M12 8v8"/></svg>';
+      const supportIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.6 9a2.5 2.5 0 1 1 4.8 1c-.8 1.4-2.4 1.5-2.4 3.5M12 17.2v.1"/></svg>';
       settingsContent.innerHTML =
-        '<div class="settings-quick-controls">'+
-        '<button class="settings-item" id="settings-account-open" type="button"><span class="settings-item-icon">♙</span><span class="settings-item-copy"><strong>حساب کاربری</strong><small>ورود و اطلاعات حساب ایتا</small></span><span class="settings-chevron">‹</span></button>'+
-        '<button class="settings-item" data-route="/Setting/Theme" type="button"><span class="settings-item-icon">◐</span><span class="settings-item-copy"><strong>ظاهر و تم</strong><small>انتخاب میان ۴ رنگ‌بندی و حالت روشن/تاریک</small></span><span class="settings-chevron">‹</span></button>'+
-        '<button class="settings-item" data-route="/Setting/Plan" type="button"><span class="settings-item-icon">◇</span><span class="settings-item-copy"><strong>طرح و توکن‌ها</strong><small>وضعیت طرح فعلی و طرح‌های آینده</small></span><span class="settings-chevron">‹</span></button>'+
-        '<button class="settings-item" data-route="/Setting/Support" type="button"><span class="settings-item-icon">؟</span><span class="settings-item-copy"><strong>پشتیبانی</strong><small>ارتباط با پشتیبانی دانش‌پژوه</small></span><span class="settings-chevron">‹</span></button>'+
-        '<button class="settings-item" data-route="/Setting/Playback" type="button"><span class="settings-item-icon">♫</span><span class="settings-item-copy"><strong>نمایش و صدا</strong><small>تنظیم مکث نمایش پاسخ‌ها در مباحثه و خواندن صوتی</small></span><span class="settings-chevron">‹</span></button>'+
-        '</div><p class="settings-footnote">تنظیمات این نسخه در همین دستگاه اعمال می‌شوند؛ امکانات وابسته به سرویس خارجی تا زمان پیکربندی فعال نخواهند شد.</p>';
+        '<div class="settings-menu">'+
+          '<div class="settings-menu-intro"><strong>مرکز تنظیمات دانش‌پژوه</strong><p>حساب، ظاهر برنامه و شیوه تعامل با دستیارها را از این بخش مدیریت کنید.</p></div>'+
+          menuSection('settings-account-section','حساب و دسترسی','مدیریت هویت و اطلاعات ورود',[
+            menuCard(accountIcon,'حساب کاربری','ورود و اطلاعات حساب ایتا','/Setting/Account')
+          ])+
+          menuSection('settings-personalize-section','شخصی‌سازی','تنظیم ظاهر و تجربه استفاده',[
+            menuCard(themeIcon,'ظاهر و تم','چهار رنگ‌بندی و حالت روشن یا تاریک','/Setting/Theme'),
+            menuCard(playbackIcon,'نمایش و صدا','مکث مطالعه پاسخ‌ها و خواندن صوتی','/Setting/Playback')
+          ])+
+          menuSection('settings-services-section','خدمات و پشتیبانی','اطلاعات طرح فعلی و راه‌های دریافت کمک',[
+            menuCard(planIcon,'طرح و توکن‌ها','وضعیت طرح رایگان و طرح‌های آینده','/Setting/Plan'),
+            menuCard(supportIcon,'پشتیبانی','اطلاعات ارتباط با پشتیبانی','/Setting/Support')
+          ])+
+          '<p class="settings-menu-footnote">تنظیمات این نسخه در همین دستگاه اعمال می‌شوند. امکانات وابسته به سرویس خارجی تا زمان پیکربندی فعال نخواهند شد.</p>'+
+        '</div>';
     } else if(route==='/Setting/Account') {
       settingsContent.innerHTML = back;
       if(accountPage){accountPage.hidden=false;settingsContent.appendChild(accountPage);}
