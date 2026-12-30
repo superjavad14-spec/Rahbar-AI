@@ -223,13 +223,11 @@ function installHeroTreeFallback() {
       tree.src = assets.static;
       return;
     }
-    if (palette !== 'green' && current !== TREE_PALETTE_ASSETS.green.static) {
-      tree.dataset.fallbackTried = 'green';
-      tree.src = TREE_PALETTE_ASSETS.green.static;
-      return;
-    }
+    // Never substitute the green tree for another selected palette.
+    // If both assets for this palette fail, show an explicit unavailable state
+    // rather than silently displaying artwork from the wrong color scheme.
     tree.removeAttribute('src');
-    tree.alt = 'تصویر درخت دانایی در دسترس نیست';
+    tree.alt = 'تصویر درخت دانایی برای این تم در دسترس نیست';
   });
 }
 
