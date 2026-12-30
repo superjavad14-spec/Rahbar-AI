@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fa" dir="rtl" data-theme="light">
+<html lang="fa" dir="rtl" data-theme="light" data-palette="green">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -24,6 +24,10 @@
           t = (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
         }
         document.documentElement.setAttribute('data-theme', t);
+        var palette = null;
+        try { palette = localStorage.getItem('dp-color-palette'); } catch (e) {}
+        if (['green', 'gray', 'cream', 'turquoise'].indexOf(palette) < 0) palette = 'green';
+        document.documentElement.setAttribute('data-palette', palette);
       } catch (e) {}
     })();
   </script>
@@ -34,6 +38,7 @@
   <link rel="stylesheet" href="./assets/css/settings.css">
   <link rel="stylesheet" href="./assets/css/feature-addons.css">
   <link rel="stylesheet" href="./assets/css/share-card.css">
+  <link rel="stylesheet" href="./assets/css/themes.css">
 </head>
 
 <body>
