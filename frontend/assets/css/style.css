@@ -441,3 +441,40 @@ body.is-busy .ready-chip,body.is-busy .followup-btn{opacity:.5;pointer-events:no
   .msg-assistant .msg-actions .act-icon-only{width:42px;height:42px;min-width:42px}
   .msg-assistant .msg-actions .act-icon-only svg{width:19px;height:19px}
 }
+
+
+/* Answer regeneration and version switcher */
+.msg-assistant .answer-version-nav{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  margin-top:12px;
+  padding:7px 10px;
+  border:1px solid var(--line);
+  border-radius:var(--r-pill);
+  background:var(--surface-soft,var(--surface));
+  color:var(--muted);
+  font-size:12px;
+}
+.answer-version-label{font-weight:650;white-space:nowrap}
+.answer-version-controls{display:flex;align-items:center;gap:5px;direction:rtl}
+.answer-version-count{min-width:34px;text-align:center;font-variant-numeric:tabular-nums;color:var(--brand-ink);font-weight:700}
+.answer-version-btn{
+  display:grid;
+  place-items:center;
+  width:29px;
+  height:29px;
+  padding:0;
+  border:1px solid var(--line);
+  border-radius:50%;
+  background:var(--surface);
+  color:var(--brand-ink);
+  font-size:19px;
+  line-height:1;
+  cursor:pointer;
+}
+.answer-version-btn:disabled{opacity:.35;cursor:default}
+.answer-version-btn:not(:disabled):hover{background:var(--brand-soft)}
+.msg-assistant .msg-actions .act-regen{color:var(--brand-ink)}
+.msg-assistant .msg-actions .act-regen:hover{background:var(--brand-soft)}
