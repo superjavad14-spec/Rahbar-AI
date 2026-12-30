@@ -1,0 +1,21 @@
+.share-card-dialog{width:min(560px,calc(100% - 20px));max-height:min(94dvh,900px);padding:0;border:1px solid var(--line);border-radius:24px;background:var(--glass-2);color:var(--ink);box-shadow:0 24px 80px rgba(0,0,0,.24)}
+.share-card-dialog::backdrop{background:rgba(8,18,14,.62);backdrop-filter:blur(7px)}
+.share-card-panel{display:grid;gap:12px;padding:20px;overflow:auto;max-height:94dvh}
+.share-card-head{display:flex;align-items:center;justify-content:space-between}
+.share-card-eyebrow{font-size:11px;color:var(--brand);font-weight:700}
+.share-card-head h2{margin:2px 0 0;font-size:19px}
+.share-card-close{width:38px;height:38px;border:1px solid var(--line);border-radius:50%;background:transparent;color:var(--ink);font-size:25px;cursor:pointer}
+.share-card-label{display:block;color:var(--muted);font-size:12px;font-weight:600}
+.share-card-text{width:100%;min-height:100px;max-height:180px;resize:vertical;padding:11px 13px;border:1px solid var(--line);border-radius:13px;background:var(--surface);color:var(--ink);font:inherit;font-size:13px;line-height:1.9}
+.share-card-swatches{display:flex;gap:9px;flex-wrap:wrap;margin-top:8px}
+.share-card-swatch{width:34px;height:34px;border:2px solid transparent;border-radius:11px;background:var(--swatch);cursor:pointer;box-shadow:inset 0 0 0 1px rgba(0,0,0,.12)}
+.share-card-swatch.is-selected{outline:2px solid var(--brand);outline-offset:3px}
+.share-card-preview-wrap{width:min(100%,360px);margin:2px auto 0;border-radius:13px;overflow:hidden;background:var(--surface-dim);box-shadow:0 7px 25px rgba(0,0,0,.12)}
+.share-card-preview-wrap canvas{display:block;width:100%;height:auto}
+.share-card-actions{display:flex;gap:9px}
+.share-card-actions button{flex:1;min-height:46px;padding:0 14px;border-radius:13px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.share-card-secondary{border:1px solid var(--brand);background:transparent;color:var(--brand-ink)}
+.share-card-primary{border:0;background:linear-gradient(135deg,var(--brand-2),var(--brand));color:#fff}
+.share-card-note{margin:0;text-align:center;color:var(--muted);font-size:11px}
+.debate-report-share{margin-top:12px;min-height:40px;padding:0 14px;border:1px solid var(--brand-ring);border-radius:12px;background:var(--brand-soft);color:var(--brand-ink);font:inherit;font-size:12px;cursor:pointer}
+@media(max-width:520px){.share-card-dialog{width:100%;max-width:none;max-height:96dvh;margin:auto 0 0;border-radius:22px 22px 0 0;border-bottom:0}.share-card-panel{padding:16px 16px max(16px,var(--safe-b))}.share-card-preview-wrap{width:min(100%,320px)}}
