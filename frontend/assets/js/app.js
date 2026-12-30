@@ -73,6 +73,8 @@ const ICONS = {
   doc: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2.5H7a2 2 0 0 0-2 2v15a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7.5z"/><path d="M14 2.5V7.5h5"/></svg>',
   chevron: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>',
   arrowNext: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5l-7 7 7 7"/><path d="M4 12h16"/></svg>',
+  volume: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M17 9a5 5 0 0 1 0 6"/><path d="M19.5 6.5a9 9 0 0 1 0 11"/></svg>',
+  share: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6"/><path d="M20 4 11 13"/><path d="M18 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h5"/></svg>',
   spark: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.6l1.7 6.4 6.4 1.7-6.4 1.7L12 21.4l-1.7-6.4-6.4-1.7 6.4-1.7z"/></svg>',
 };
 
@@ -227,10 +229,16 @@ async function copyText(text, button) {
   }
   if (button) {
     const orig = button.innerHTML;
-    button.innerHTML = ok ? ICONS.check + '<span>کپی شد</span>' : '<span>کپی نشد</span>';
+    const iconOnly = button.classList.contains('act-icon-only');
+    const originalTitle = button.title;
+    button.innerHTML = iconOnly
+      ? (ok ? ICONS.check : ICONS.alert)
+      : (ok ? ICONS.check + '<span>کپی شد</span>' : '<span>کپی نشد</span>');
+    if (iconOnly) button.title = ok ? 'کپی شد' : 'کپی نشد';
     button.classList.add(ok ? 'is-done' : 'is-active');
     setTimeout(() => {
       button.innerHTML = orig;
+      if (iconOnly) button.title = originalTitle;
       button.classList.remove('is-done', 'is-active');
     }, 1800);
   }
@@ -447,60 +455,62 @@ function buildAssistantActions(msg) {
   const actions = el('div', 'msg-actions');
 
   if (msg.status === 'complete') {
-    const readBtn = el('button', 'act act-read', '<span>خواندن صوتی</span>');
-    readBtn.type = 'button';
-    readBtn.setAttribute('aria-label', 'خواندن صوتی پاسخ با Gemini');
-    readBtn.addEventListener('click', () => {
-      if (window.DaneshPajouhVoice) window.DaneshPajouhVoice.speak(msg.content || '', readBtn);
-      else toast('error', 'سرویس خواندن صوتی بارگذاری نشده است.');
-    });
-    actions.appendChild(readBtn);
-
-    const copyBtn = el('button', 'act act-copy', ICONS.copy + '<span>کپی پاسخ</span>');
+    /* ترتیب آیکون‌ها: کپی، پسندیدن، نپسندیدن، خواندن صوتی، اشتراک */
+    const copyBtn = el('button', 'act act-copy act-icon-only', ICONS.copy);
     copyBtn.type = 'button';
     copyBtn.setAttribute('aria-label', 'کپی متن پاسخ');
+    copyBtn.title = 'کپی پاسخ';
     copyBtn.addEventListener('click', () => {
       /* متن خام Markdown کپی می‌شود تا قالب‌بندی حفظ شود */
       copyText(msg.content || '', copyBtn);
     });
-    actions.appendChild(copyBtn);
-    const shareBtn = el('button', 'act act-share', '<span aria-hidden="true">↗</span><span>اشتراک‌گذاری</span>');
+
+    const upBtn = el('button', 'act act-up act-icon-only' + (msg.feedback === 'up' ? ' is-active' : ''), ICONS.thumbUp);
+    upBtn.type = 'button';
+    upBtn.setAttribute('aria-label', 'پسندیدن پاسخ');
+    upBtn.setAttribute('aria-pressed', String(msg.feedback === 'up'));
+    upBtn.title = 'پسندیدن';
+    upBtn.addEventListener('click', () => setFeedback(msg, 'up'));
+
+    const downBtn = el('button', 'act act-down is-down act-icon-only' + (msg.feedback === 'down' ? ' is-active' : ''), ICONS.thumbDown);
+    downBtn.type = 'button';
+    downBtn.setAttribute('aria-label', 'نپسندیدن پاسخ');
+    downBtn.setAttribute('aria-pressed', String(msg.feedback === 'down'));
+    downBtn.title = 'نپسندیدن';
+    downBtn.addEventListener('click', () => openFeedbackDialog(msg));
+
+    const readBtn = el('button', 'act act-read act-icon-only', ICONS.volume);
+    readBtn.type = 'button';
+    readBtn.setAttribute('aria-label', 'خواندن صوتی پاسخ با Gemini');
+    readBtn.title = 'خواندن صوتی';
+    readBtn.addEventListener('click', () => {
+      if (window.DaneshPajouhVoice) window.DaneshPajouhVoice.speak(msg.content || '', readBtn);
+      else toast('error', 'سرویس خواندن صوتی بارگذاری نشده است.');
+    });
+
+    const shareBtn = el('button', 'act act-share act-icon-only', ICONS.share);
     shareBtn.type = 'button';
     shareBtn.setAttribute('aria-label', 'ساخت کارت اشتراک‌گذاری پاسخ');
+    shareBtn.title = 'اشتراک‌گذاری';
     shareBtn.addEventListener('click', () => {
       if (window.DaneshShareCard) window.DaneshShareCard.open({ text: msg.content || '', title: state.assistantName || 'دستیار پژوهشی' });
       else toast('error', 'قابلیت اشتراک‌گذاری بارگذاری نشده است.');
     });
-    actions.appendChild(shareBtn);
+
+    actions.append(copyBtn, upBtn, downBtn, readBtn, shareBtn);
+  } else {
+    /* در پیام‌های ناموفق، امکان تلاش دوباره حفظ می‌شود. */
+    const regenBtn = el('button', 'act act-regen act-icon-only', ICONS.refresh);
+    regenBtn.type = 'button';
+    regenBtn.setAttribute('aria-label', msg.status === 'complete' ? 'تولید دوباره پاسخ' : 'ارسال دوباره پرسش');
+    regenBtn.title = 'تلاش دوباره';
+    regenBtn.addEventListener('click', () => {
+      if (state.busy || state.messages.length < 2) return;
+      regenerateMessage(msg);
+    });
+    actions.appendChild(regenBtn);
   }
 
-  const regenBtn = el('button', 'act act-regen', ICONS.refresh +
-    '<span>' + (msg.status === 'complete' ? 'بازتولید پاسخ' : 'تلاش دوباره') + '</span>');
-  regenBtn.type = 'button';
-  regenBtn.setAttribute('aria-label', msg.status === 'complete' ? 'تولید دوباره پاسخ' : 'ارسال دوباره پرسش');
-  regenBtn.addEventListener('click', () => {
-    if (state.busy || state.messages.length < 2) return;
-    regenerateMessage(msg);
-  });
-  actions.appendChild(regenBtn);
-
-  if (msg.status === 'complete') {
-    const upBtn = el('button', 'act act-up' + (msg.feedback === 'up' ? ' is-active' : ''),
-      ICONS.thumbUp + '<span>پسندیدم</span>');
-    upBtn.type = 'button';
-    upBtn.setAttribute('aria-label', 'پسندیدن پاسخ');
-    upBtn.setAttribute('aria-pressed', String(msg.feedback === 'up'));
-    upBtn.addEventListener('click', () => setFeedback(msg, 'up'));
-
-    const downBtn = el('button', 'act act-down is-down' + (msg.feedback === 'down' ? ' is-active' : ''),
-      ICONS.thumbDown + '<span>نپسندیدم</span>');
-    downBtn.type = 'button';
-    downBtn.setAttribute('aria-label', 'نپسندیدن پاسخ');
-    downBtn.setAttribute('aria-pressed', String(msg.feedback === 'down'));
-    downBtn.addEventListener('click', () => openFeedbackDialog(msg));
-
-    actions.append(upBtn, downBtn);
-  }
   return actions;
 }
 
