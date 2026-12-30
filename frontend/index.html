@@ -33,6 +33,7 @@
   <link rel="stylesheet" href="./assets/css/auth.css">
   <link rel="stylesheet" href="./assets/css/settings.css">
   <link rel="stylesheet" href="./assets/css/feature-addons.css">
+  <link rel="stylesheet" href="./assets/css/share-card.css">
 </head>
 
 <body>
@@ -401,6 +402,24 @@
     </section>
   </section>
 
+  <dialog class="share-card-dialog" id="share-card-dialog" aria-labelledby="share-card-title">
+    <form class="share-card-panel" method="dialog">
+      <div class="share-card-head"><div><span class="share-card-eyebrow">دانش‌پژوه</span><h2 id="share-card-title">اشتراک‌گذاری پاسخ</h2></div><button class="share-card-close" id="share-card-close" type="button" aria-label="بستن">×</button></div>
+      <label class="share-card-label" for="share-card-text">متن کارت</label><textarea id="share-card-text" class="share-card-text" rows="5" maxlength="12000"></textarea>
+      <div class="share-card-options"><span class="share-card-label">رنگ پس‌زمینه</span><div class="share-card-swatches" role="group" aria-label="انتخاب رنگ پس‌زمینه">
+        <button type="button" class="share-card-swatch is-selected" data-card-bg="#e9e3ce" aria-label="کرم" style="--swatch:#e9e3ce"></button>
+        <button type="button" class="share-card-swatch" data-card-bg="#e8f1e8" aria-label="سبز روشن" style="--swatch:#e8f1e8"></button>
+        <button type="button" class="share-card-swatch" data-card-bg="#f4e3e3" aria-label="صورتی روشن" style="--swatch:#f4e3e3"></button>
+        <button type="button" class="share-card-swatch" data-card-bg="#e2edf2" aria-label="آبی روشن" style="--swatch:#e2edf2"></button>
+        <button type="button" class="share-card-swatch" data-card-bg="#172a27" aria-label="سبز تیره" style="--swatch:#172a27"></button>
+        <button type="button" class="share-card-swatch" data-card-bg="#171717" aria-label="ذغالی" style="--swatch:#171717"></button>
+      </div></div>
+      <div class="share-card-preview-wrap"><canvas id="share-card-canvas" width="1080" height="1350" aria-label="پیش‌نمایش کارت اشتراک‌گذاری"></canvas></div>
+      <div class="share-card-actions"><button type="button" class="share-card-secondary" id="share-card-download">ذخیره تصویر</button><button type="button" class="share-card-primary" id="share-card-share">اشتراک‌گذاری</button></div>
+      <p class="share-card-note">تصویر با کیفیت بالا و بدون ارسال متن به سرور ساخته می‌شود.</p>
+    </form>
+  </dialog>
+
   <dialog class="feedback-dialog" id="feedback-dialog" aria-labelledby="feedback-title">
     <form id="feedback-form" class="feedback-form">
       <div class="feedback-handle" aria-hidden="true"></div>
@@ -435,6 +454,7 @@
   <script defer src="./assets/js/local-history.js"></script>
   <script defer src="./assets/js/voice.js"></script>
   <script defer src="./assets/js/app.js"></script>
+  <script defer src="./assets/js/share-card.js"></script>
   <script defer src="./assets/js/debate.js"></script>
   <script defer src="./assets/js/eitaa-auth.js"></script>
   <script defer src="./assets/js/navigation-settings.js"></script>
