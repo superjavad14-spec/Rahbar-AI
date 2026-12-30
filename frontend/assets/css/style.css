@@ -413,3 +413,8 @@ body.is-busy .ready-chip,body.is-busy .followup-btn{opacity:.5;pointer-events:no
 .assistant-card.is-active{border-color:rgba(48,177,135,.38)}
 @media(max-width:560px){.dp-hero-art{width:min(82vw,270px);max-height:225px;margin-bottom:-5px}.home-intro::before{height:270px;top:0}.home-assistants{padding:13px;border-radius:21px}}
 @media(prefers-reduced-motion:reduce){.dp-hero-art .dp-tree-pulse{animation:none;opacity:.85}}
+
+
+/* تعامل‌پذیری درخت دانایی: تغییر حالت انیمیشن با کلیک */
+.dp-hero-art[role="button"]{pointer-events:auto;cursor:pointer;touch-action:manipulation}
+.dp-hero-art[role="button"]:focus-visible{outline:2px solid var(--brand);outline-offset:7px;border-radius:12px}
