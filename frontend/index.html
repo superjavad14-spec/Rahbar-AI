@@ -50,19 +50,17 @@
     <!-- ═══════════════ نوار بالا ═══════════════ -->
     <header class="topbar" id="topbar">
       <div class="topbar-inner">
-        <a class="brand" id="brand-home" href="./index.html" aria-label="دانش‌پژوه، بازگشت به صفحه اصلی">
-          <span class="brand-text">
-            <span class="brand-name-row">
-              <button class="service-status" id="health-status" type="button" data-state="checking"
-                aria-label="وضعیت اتصال: در حال بررسی" title="وضعیت اتصال؛ لمس برای بررسی دوباره">
-                <span class="health-dot" aria-hidden="true"></span>
-                <span class="health-label sr-only" id="health-label">در حال بررسی…</span>
-              </button>
-              <span class="brand-name">دانش‌پژوه</span>
-            </span>
-          </span>
-          <svg class="dp-brand-star" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.6l1.7 6.4 6.4 1.7-6.4 1.7L12 21.4l-1.7-6.4-6.4-1.7 6.4-1.7z"/></svg>
-        </a>
+        <div class="brand-wrap">
+          <button class="service-status" id="health-status" type="button" data-state="checking"
+            aria-label="وضعیت اتصال: در حال بررسی" title="وضعیت اتصال؛ لمس برای بررسی دوباره">
+            <span class="health-dot" aria-hidden="true"></span>
+            <span class="health-label sr-only" id="health-label">در حال بررسی…</span>
+          </button>
+          <a class="brand" id="brand-home" href="./index.html" aria-label="دانش‌پژوه، بازگشت به صفحه اصلی">
+            <span class="brand-text"><span class="brand-name">دانش‌پژوه</span></span>
+            <svg class="dp-brand-star" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.6l1.7 6.4 6.4 1.7-6.4 1.7L12 21.4l-1.7-6.4-6.4-1.7 6.4-1.7z"/></svg>
+          </a>
+        </div>
 
         <div class="topbar-actions">
           <button class="assistant-history-btn" id="assistant-history-btn" type="button" hidden>سابقه گفت‌وگو</button>
