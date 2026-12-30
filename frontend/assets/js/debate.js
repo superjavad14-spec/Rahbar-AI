@@ -283,7 +283,9 @@
       close.addEventListener('click',()=>{reportBox.hidden=true;});
       const title=document.createElement('h3');title.textContent=state.mode==='auto'?'گزارش مباحثه':'ارزیابی عملکرد شما';
       const body=document.createElement('div');body.className='debate-report-body';body.textContent=data.text;
-      reportBox.append(close,title,body);reportBox.hidden=false;
+      const share=document.createElement('button');share.type='button';share.className='debate-report-share';share.textContent='اشتراک‌گذاری گزارش';
+      share.addEventListener('click',()=>window.DaneshShareCard?.open({text:data.text,title:state.mode==='auto'?'گزارش مباحثه':'ارزیابی عملکرد مناظره'}));
+      reportBox.append(close,title,body,share);reportBox.hidden=false;
       reportBox.setAttribute('role','dialog');reportBox.setAttribute('aria-modal','true');
       updateStatus('گزارش آماده شد.');
     }catch(e){updateStatus('گزارش تولید نشد: '+e.message);}
