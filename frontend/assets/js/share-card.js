@@ -24,10 +24,28 @@
     ctx.textAlign='center';ctx.direction='rtl';ctx.fillStyle=p.muted;ctx.font='500 23px Vazirmatn, sans-serif';ctx.fillText('دانش‌پژوه  |  اندیشه، پژوهش، گفت‌وگو',W/2,H-112);
   }
   function open(options){options=options||{};cardTitle=options.title||'دستیار پژوهشی';input.value=String(options.text||'').slice(0,12000);draw();if(!dialog.open)dialog.showModal();requestAnimationFrame(draw);}
-  function blob(){return new Promise(resolve=>canvas.toBlob(resolve,'image/png'));}
+  function imageFile(){
+    // ساخت فایل به‌صورت همگام؛ تا فراخوانی Web Share هنوز در محدوده کلیک کاربر باشد.
+    const dataUrl=canvas.toDataURL('image/png');
+    const base64=dataUrl.slice(dataUrl.indexOf(',')+1);
+    const binary=atob(base64),bytes=new Uint8Array(binary.length);
+    for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+    return new File([bytes],'daneshpajouh-response.png',{type:'image/png'});
+  }
+  function fileBlob(file){return new Blob([file],{type:'image/png'});}
   $('share-card-close')?.addEventListener('click',()=>dialog.close());input.addEventListener('input',draw);
   dialog.querySelectorAll('[data-card-bg]').forEach(btn=>btn.addEventListener('click',()=>{palette=Object.keys(palettes).find(k=>palettes[k].bg===btn.dataset.cardBg)||'cream';dialog.querySelectorAll('[data-card-bg]').forEach(x=>x.classList.toggle('is-selected',x===btn));draw();}));
-  $('share-card-download')?.addEventListener('click',async()=>{draw();const file=await blob();if(!file)return;const url=URL.createObjectURL(file);const a=document.createElement('a');a.href=url;a.download='daneshpajouh-response.png';a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);});
-  $('share-card-share')?.addEventListener('click',async()=>{draw();const file=await blob();if(!file)return;try{const image=new File([file],'daneshpajouh-response.png',{type:'image/png'});if(navigator.share&&(!navigator.canShare||navigator.canShare({files:[image]})))await navigator.share({title:'پاسخ از دانش‌پژوه',files:[image]});else{const url=URL.createObjectURL(file);const a=document.createElement('a');a.href=url;a.download='daneshpajouh-response.png';a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);}}catch(error){if(error?.name!=='AbortError'&&window.toast)window.toast('اشتراک‌گذاری انجام نشد.');}});
+  $('share-card-download')?.addEventListener('click',()=>{try{draw();const image=imageFile(),url=URL.createObjectURL(fileBlob(image));const a=document.createElement('a');a.href=url;a.download='daneshpajouh-response.png';a.style.display='none';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);}catch(error){if(window.toast)window.toast('ذخیره تصویر انجام نشد.');}});
+  $('share-card-share')?.addEventListener('click',()=>{
+    try{
+      draw();
+      const image=imageFile();
+      if(!navigator.share){if(window.toast)window.toast('اشتراک‌گذاری تصویر در این مرورگر پشتیبانی نمی‌شود. از گزینه «ذخیره تصویر» استفاده کنید.');return;}
+      if(navigator.canShare&&!navigator.canShare({files:[image]})){if(window.toast)window.toast('این مرورگر امکان اشتراک‌گذاری فایل تصویر را ندارد.');return;}
+      // فراخوانی مستقیم و بدون await پیش از بازشدن پنل، مجوز ناشی از لمس کاربر را حفظ می‌کند.
+      const sharing=navigator.share({title:'پاسخ از دانش‌پژوه',files:[image]});
+      sharing?.catch(error=>{if(error?.name!=='AbortError'&&window.toast)window.toast('اشتراک‌گذاری انجام نشد.');});
+    }catch(error){if(window.toast)window.toast('اشتراک‌گذاری تصویر انجام نشد.');}
+  });
   document.fonts?.ready?.then(draw);window.DaneshShareCard={open};
 })();
