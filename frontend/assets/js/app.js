@@ -92,6 +92,7 @@ const state = {
   abortCtrl: null,
   abortReason: null,
   healthCheckSeq: 0,
+  healthCheckInFlight: false,
   waitTimer: null,
   lastWaitLine: -1,
   autoStick: true,     // چسبیدن به پایین هنگام پیمایش خودکار
@@ -1233,12 +1234,17 @@ function setHealthState(value) {
   const labels = { checking: 'در حال بررسی…', online: 'سرویس در دسترس', offline: 'عدم اتصال' };
   dom.healthBtn.dataset.state = value;
   dom.healthLabel.textContent = labels[value] || labels.offline;
-  dom.healthBtn.setAttribute('aria-label', 'وضعیت سرویس: ' + (labels[value] || labels.offline) + '؛ برای بررسی دوباره کلیک کنید');
+  dom.healthBtn.setAttribute(
+    'aria-label',
+    'وضعیت اتصال API: ' + (labels[value] || labels.offline) + '؛ بررسی خودکار هر ۵ ثانیه؛ برای بررسی دوباره لمس کنید'
+  );
+  dom.healthBtn.title = 'وضعیت اتصال: ' + (labels[value] || labels.offline);
 }
 
 async function checkHealth(manual) {
-  if (!dom.healthBtn) return;
+  if (!dom.healthBtn || (state.healthCheckInFlight && !manual)) return;
   const sequence = ++state.healthCheckSeq;
+  state.healthCheckInFlight = true;
   setHealthState('checking');
   const ctrl = new AbortController();
   const timeout = setTimeout(() => ctrl.abort(), CONFIG.HEALTH_TIMEOUT_MS);
@@ -1255,6 +1261,7 @@ async function checkHealth(manual) {
     if (manual && sequence === state.healthCheckSeq) toast('error', 'اتصال به سرویس برقرار نشد.');
   } finally {
     clearTimeout(timeout);
+    if (sequence === state.healthCheckSeq) state.healthCheckInFlight = false;
   }
 }
 
@@ -1485,6 +1492,7 @@ dom.historyBtn && dom.historyBtn.addEventListener('click', openAssistantHistory)
 attachComposer('start');
 autoGrowInput();
 checkHealth(false);
+window.setInterval(() => checkHealth(false), 5000);
 refreshNahjStatus();
 const initialAssistant = new URLSearchParams(window.location.search).get('assistant');
 if (['leader-martyr','nahj'].includes(initialAssistant)) showAssistantView(initialAssistant);
