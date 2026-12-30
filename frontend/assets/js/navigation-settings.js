@@ -82,7 +82,7 @@
       settingsContent.innerHTML =
         '<div class="settings-quick-controls">'+
         '<button class="settings-item" id="settings-account-open" type="button"><span class="settings-item-icon">♙</span><span class="settings-item-copy"><strong>حساب کاربری</strong><small>ورود و اطلاعات حساب ایتا</small></span><span class="settings-chevron">‹</span></button>'+
-        '<button class="settings-item" data-route="/Setting/Theme" type="button"><span class="settings-item-icon">◐</span><span class="settings-item-copy"><strong>ظاهر و تم</strong><small>حالت روشن یا تاریک</small></span><span class="settings-chevron">‹</span></button>'+
+        '<button class="settings-item" data-route="/Setting/Theme" type="button"><span class="settings-item-icon">◐</span><span class="settings-item-copy"><strong>ظاهر و تم</strong><small>انتخاب میان ۴ رنگ‌بندی و حالت روشن/تاریک</small></span><span class="settings-chevron">‹</span></button>'+
         '<button class="settings-item" data-route="/Setting/Plan" type="button"><span class="settings-item-icon">◇</span><span class="settings-item-copy"><strong>طرح و توکن‌ها</strong><small>وضعیت طرح فعلی و طرح‌های آینده</small></span><span class="settings-chevron">‹</span></button>'+
         '<button class="settings-item" data-route="/Setting/Support" type="button"><span class="settings-item-icon">؟</span><span class="settings-item-copy"><strong>پشتیبانی</strong><small>ارتباط با پشتیبانی دانش‌پژوه</small></span><span class="settings-chevron">‹</span></button>'+
         '<button class="settings-item" data-route="/Setting/Playback" type="button"><span class="settings-item-icon">♫</span><span class="settings-item-copy"><strong>نمایش و صدا</strong><small>تنظیم مکث نمایش پاسخ‌ها در مباحثه و خواندن صوتی</small></span><span class="settings-chevron">‹</span></button>'+
@@ -91,7 +91,24 @@
       settingsContent.innerHTML = back;
       if(accountPage){accountPage.hidden=false;settingsContent.appendChild(accountPage);}
     } else if(route==='/Setting/Theme') {
-      settingsContent.innerHTML = back + '<div class="settings-panel"><h2>حالت نمایش</h2><p>حالت روشن و تاریک برای کل برنامه ذخیره می‌شود.</p><div class="settings-theme-row"><span>تغییر حالت روشن / تاریک</span><button type="button" class="settings-primary" id="settings-theme-toggle">تغییر تم</button></div></div>';
+      const selectedPalette = window.DaneshPajouhTheme?.currentPalette?.() || document.documentElement.getAttribute('data-palette') || 'green';
+      const paletteOptions = [
+        { id:'green', name:'سبز', description:'رنگ‌بندی فعلی دانش‌پژوه' },
+        { id:'gray', name:'خاکستری', description:'سیاه، سفید و ذغالی' },
+        { id:'cream', name:'کرمی', description:'طیف گرم و ملایم' },
+        { id:'turquoise', name:'فیروزه‌ای', description:'آبی‌سبز و فیروزه‌ای' }
+      ];
+      const paletteMarkup = paletteOptions.map(option => {
+        const selected = option.id === selectedPalette;
+        return '<button type="button" class="theme-choice'+(selected?' is-selected':'')+'" data-palette="'+option.id+'" aria-pressed="'+String(selected)+'" aria-label="انتخاب تم '+option.name+'">'+
+          '<span class="theme-choice-swatch" aria-hidden="true"><i></i><i></i><i></i></span>'+
+          '<span class="theme-choice-copy"><strong>'+option.name+'</strong><small>'+option.description+'</small></span>'+
+          '<span class="theme-choice-mark" aria-hidden="true">✓</span></button>';
+      }).join('');
+      const darkMode = document.documentElement.getAttribute('data-theme') === 'dark';
+      settingsContent.innerHTML = back +
+        '<div class="settings-panel"><h2>رنگ‌بندی برنامه</h2><p>یکی از چهار رنگ‌بندی را انتخاب کنید. تغییر رنگ‌بندی در همه بخش‌های برنامه اعمال و روی همین دستگاه ذخیره می‌شود.</p><div class="theme-palette-grid">'+paletteMarkup+'</div>'+
+        '<div class="settings-theme-divider"></div><div class="settings-theme-mode"><h3>حالت روشن و تاریک</h3><p>حالت نمایش مستقل از رنگ‌بندی است و می‌توانید هر رنگ‌بندی را در حالت روشن یا تاریک استفاده کنید.</p><div class="settings-theme-row"><span>حالت فعلی: '+(darkMode?'تاریک':'روشن')+'</span><button type="button" class="settings-primary" id="settings-theme-toggle">'+(darkMode?'تغییر به حالت روشن':'تغییر به حالت تاریک')+'</button></div></div></div>';
     } else if(route==='/Setting/Plan') {
       settingsContent.innerHTML = back + '<div class="settings-panel"><div class="plan-current"><span>طرح فعلی</span><strong>رایگان (Free)</strong><small>همه کاربران در این نسخه در طرح رایگان هستند. مصرف توکن هنوز در سامانه ثبت و محاسبه نمی‌شود.</small></div><div class="plan-list"><article><strong>Plus</strong><span>به‌زودی</span><p>هنوز امکان خرید یا فعال‌سازی وجود ندارد.</p></article><article><strong>Pro</strong><span>به‌زودی</span><p>هنوز امکان خرید یا فعال‌سازی وجود ندارد.</p></article></div></div>';
     } else if(route==='/Setting/Support') {
@@ -106,7 +123,23 @@
     }
     const openAccount = () => navigate('/Setting/Account');
     $('settings-account-open')?.addEventListener('click',openAccount);
-    $('settings-theme-toggle')?.addEventListener('click',()=>{$('theme-toggle')?.click();});
+    $('settings-theme-toggle')?.addEventListener('click',()=>{
+      $('theme-toggle')?.click();
+      const darkNow = document.documentElement.getAttribute('data-theme') === 'dark';
+      const toggle = $('settings-theme-toggle');
+      if(toggle) toggle.textContent = darkNow ? 'تغییر به حالت روشن' : 'تغییر به حالت تاریک';
+      const modeLabel = settingsContent.querySelector('.settings-theme-row > span');
+      if(modeLabel) modeLabel.textContent = 'حالت فعلی: '+(darkNow?'تاریک':'روشن');
+    });
+    settingsContent.querySelectorAll('.theme-choice[data-palette]').forEach(button=>button.addEventListener('click',()=>{
+      const palette = button.dataset.palette;
+      if(window.DaneshPajouhTheme?.applyPalette) window.DaneshPajouhTheme.applyPalette(palette);
+      settingsContent.querySelectorAll('.theme-choice[data-palette]').forEach(choice=>{
+        const selected = choice.dataset.palette === palette;
+        choice.classList.toggle('is-selected',selected);
+        choice.setAttribute('aria-pressed',String(selected));
+      });
+    }));
     settingsContent.querySelectorAll('[data-route]').forEach(el=>el.addEventListener('click',()=>navigate(el.dataset.route)));
     settingsContent.querySelectorAll('[data-settings-back]').forEach(el=>el.addEventListener('click',()=>navigate('/Setting')));
       }
