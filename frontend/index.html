@@ -91,6 +91,28 @@
               (function () {
                 var tree = document.getElementById('dp-hero-art');
                 if (!tree) return;
+                var paletteAssets = {
+                  green: ['./assets/knowledge-tree-green.svg', './assets/knowledge-tree-green-static.svg'],
+                  gray: ['./assets/knowledge-tree-charcoal.svg', './assets/knowledge-tree-charcoal-static.svg'],
+                  cream: ['./assets/knowledge-tree-cream.svg', './assets/knowledge-tree-cream-static.svg'],
+                  turquoise: ['./assets/knowledge-tree-turquoise.svg', './assets/knowledge-tree-turquoise-static.svg']
+                };
+                var palette = document.documentElement.getAttribute('data-palette') || 'green';
+                var selectedAssets = paletteAssets[palette] || paletteAssets.green;
+                tree.dataset.animatedSrc = selectedAssets[0];
+                tree.dataset.staticSrc = selectedAssets[1];
+                tree.dataset.palette = palette;
+                tree.src = selectedAssets[0];
+                tree.addEventListener('error', function () {
+                  var fallback = tree.dataset.staticSrc;
+                  if (fallback && tree.getAttribute('src') !== fallback) {
+                    tree.src = fallback;
+                    tree.dataset.staticSrc = '';
+                  } else {
+                    tree.removeAttribute('src');
+                    tree.alt = 'تصویر درخت دانایی در دسترس نیست';
+                  }
+                });
                 function toggleTreeMotion() {
                   var isStatic = tree.getAttribute('aria-pressed') !== 'true';
                   tree.src = isStatic ? tree.dataset.staticSrc : tree.dataset.animatedSrc;
