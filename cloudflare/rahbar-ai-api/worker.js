@@ -1158,6 +1158,9 @@ async function handleDebate(request, env) {
   } else {
     geminiFailure = Error("gemini_key_missing");
   }
+  if (deadline.aborted && !request.signal.aborted) {
+    return reply({error:"زمان پاسخ‌گویی به پایان رسید؛ لطفاً دوباره تلاش کنید."},504);
+  }
   if (!rawText && geminiFailure) {
     let groqFailure=null;
     if(env.groq_API){
@@ -1166,6 +1169,7 @@ async function handleDebate(request, env) {
         activeModel=GROQ_MODEL;
       } catch(e) {
         if(request.signal.aborted)return reply({error:"درخواست مناظره متوقف شد."},499);
+        if(deadline.aborted)return reply({error:"زمان پاسخ‌گویی به پایان رسید؛ لطفاً دوباره تلاش کنید."},504);
         groqFailure=e; console.warn("debate_groq_fallback_failure",String(e).slice(0,140));
       }
     }
@@ -1175,10 +1179,12 @@ async function handleDebate(request, env) {
         activeModel=APINEX_MODEL;
       } catch(e) {
         if(request.signal.aborted)return reply({error:"درخواست مناظره متوقف شد."},499);
+        if(deadline.aborted)return reply({error:"زمان پاسخ‌گویی به پایان رسید؛ لطفاً دوباره تلاش کنید."},504);
         console.error("debate_model_fallback_failure",String(e).slice(0,160));
         return reply({error:"هیچ‌یک از سرویس‌های مدل پاسخ معتبر ندادند."},502);
       }
     }
+    if(deadline.aborted)return reply({error:"زمان پاسخ‌گویی به پایان رسید؛ لطفاً دوباره تلاش کنید."},504);
     if(!rawText)return reply({error:"مدل اصلی در دسترس نیست و هیچ مدل پشتیبان پاسخ‌گو نیست."},502);
   }
   let parsed;
